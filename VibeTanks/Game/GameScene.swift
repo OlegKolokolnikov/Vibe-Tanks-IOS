@@ -336,11 +336,12 @@ class GameScene: SKScene {
         let first = level == cheats.startLevel
         GameScene.isCheatFirstLevel = first
         let bonus = CheatSettings.Force.apply(cheats.bonusLevel, to: bonusStage, firstLevel: first)
-        let bossLevel = CheatSettings.Force.apply(cheats.bossLevel, to: level % GameConstants.bossLevelInterval == 0, firstLevel: first)
+        let bossLevel = GameScene.isBossLevel(level)
         // The bonus stage needs a boss level (the rat's stage); otherwise it's a regular stage with the woman at the base
         self.bonusStage = bonus && bossLevel
         self.womanStage = bonus && !bossLevel
-        self.showGzhelBorder = !bonus && CheatSettings.Force.apply(cheats.gzhelLevel, to: gzhelBorder, firstLevel: first)
+        // Only the rat's stage replaces Gzhel: the woman's stage can be a Gzhel level too
+        self.showGzhelBorder = !self.bonusStage && CheatSettings.Force.apply(cheats.gzhelLevel, to: gzhelBorder, firstLevel: first)
         self.alienMode = CheatSettings.Force.apply(cheats.alienLevel, to: alienMode, firstLevel: first)
         self.sessionSeed = sessionSeed == 0 ? UInt64.random(in: 0..<UInt64.max) : sessionSeed
         super.init(size: size)
@@ -1131,7 +1132,7 @@ class GameScene: SKScene {
         GameScene.isGzhelActive = showGzhelBorder
         GameScene.isAlienModeActive = alienMode
         Tank.isBirdStage = bonusStage
-        Tank.arePlayersBirds = bonusStage && bonusFromStreak && isBossLevel
+        Tank.arePlayersBirds = bonusStage && bonusFromStreak
         if bonusStage {
             setupGorodetsBorder()
         } else if showGzhelBorder {
@@ -1255,7 +1256,9 @@ class GameScene: SKScene {
     // MARK: - Cheats
 
     /// The boss comes as the last tank of every 10th level (cheats can force it or switch it off)
-    private var isBossLevel: Bool {
+    private var isBossLevel: Bool { GameScene.isBossLevel(level) }
+
+    static func isBossLevel(_ level: Int) -> Bool {
         let cheats = CheatSettings.shared.active
         return CheatSettings.Force.apply(cheats.bossLevel, to: level % GameConstants.bossLevelInterval == 0,
                                          firstLevel: level == cheats.startLevel)
@@ -4190,14 +4193,15 @@ class GameScene: SKScene {
         // Five Gzhel levels in a row open the secret Gorodets bonus stage (the woman's regular stage if the next level has no boss)
         var streak = showGzhelBorder ? gzhelStreak + 1 : 0
         // Five Gzhel levels since the last boss level (not necessarily in a row) make the next boss level the rat's stage
-        let interval = GameConstants.bossLevelInterval
-        let sinceBoss = level % interval == 0 ? 0 : gzhelSinceBoss + (showGzhelBorder ? 1 : 0)
-        let nextIsRatStage = (level + 1) % interval == 0 && sinceBoss >= GameConstants.gzhelLevelsForBonusStage
+        // (boss levels as the cheats set them, the same as the level itself decides)
+        let nextIsBoss = GameScene.isBossLevel(level + 1)
+        let sinceBoss = isBossLevel ? 0 : gzhelSinceBoss + (showGzhelBorder ? 1 : 0)
+        let nextIsRatStage = nextIsBoss && sinceBoss >= GameConstants.gzhelLevelsForBonusStage
         let streakBonus = streak >= GameConstants.gzhelLevelsForBonusStage
         let nextIsBonus = streakBonus || nextIsRatStage
         if nextIsBonus { streak = 0 }
 
-        let newScene = GameScene(size: size, level: level + 1, score: score, lives: playerTank.lives, sessionSeed: sessionSeed, powerUps: powerUps, gzhelBorder: earnedGzhel && !nextIsBonus, alienMode: nextAlienMode,
+        let newScene = GameScene(size: size, level: level + 1, score: score, lives: playerTank.lives, sessionSeed: sessionSeed, powerUps: powerUps, gzhelBorder: earnedGzhel && !(nextIsBonus && nextIsBoss), alienMode: nextAlienMode,
                                  playerCount: playerCount, player2Lives: player2Tank?.lives ?? 3, player2PowerUps: powerUps2,
                                  player2Score: scores[1], friend: friend, gzhelStreak: streak, gzhelSinceBoss: sinceBoss, bonusStage: nextIsBonus, bonusFromStreak: streakBonus,
                                  continues: continues, previousLevelFrames: levelFrames)
