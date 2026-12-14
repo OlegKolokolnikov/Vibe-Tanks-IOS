@@ -65,8 +65,8 @@ class EnemySpawner {
         var types: [Tank.EnemyType] = []
 
         // Heavy and power counts differ by mode
-        let heavyCount: Int
-        let powerCount: Int
+        var heavyCount: Int
+        var powerCount: Int
 
         if GameScene.isAlienModeActive {
             // Alien mode - tough challenge with many heavy tanks
@@ -80,6 +80,13 @@ class EnemySpawner {
             // Normal mode
             heavyCount = 5
             powerCount = 5
+        }
+
+        // HARD difficulty: 70% of the tanks are heavy (easy levels can't happen on HARD)
+        let isHard = GameSettings.shared.difficulty == .hard && !GameScene.isEasyMode
+        if isHard {
+            heavyCount = max(heavyCount, Int((Double(total) * GameConstants.hardHeavyShare).rounded()))
+            powerCount = min(powerCount, max(total - heavyCount, 0))
         }
 
         // Very short levels (fewer tanks than the guaranteed ones) still fit
@@ -107,12 +114,16 @@ class EnemySpawner {
         let heavy = types.filter { $0 == .heavy }
         nonHeavy.shuffle()
 
-        // Insert heavy tanks spread across the last portion
+        // Insert heavy tanks spread across the last portion (on HARD they're mixed in from the start)
         var result = nonHeavy
-        for (index, heavyTank) in heavy.enumerated() {
-            // Place heavy tanks in the last third of spawns
-            let insertPos = result.count - (heavy.count - index - 1)
-            result.insert(heavyTank, at: max(insertPos, result.count * 2 / 3))
+        if isHard {
+            result = (nonHeavy + heavy).shuffled()
+        } else {
+            for (index, heavyTank) in heavy.enumerated() {
+                // Place heavy tanks in the last third of spawns
+                let insertPos = result.count - (heavy.count - index - 1)
+                result.insert(heavyTank, at: max(insertPos, result.count * 2 / 3))
+            }
         }
 
         // Alien mode: one random heavy tank is replaced by the small alien

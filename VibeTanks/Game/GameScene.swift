@@ -25,9 +25,16 @@ class GameScene: SKScene {
     /// Red lightnings earned by reaching 10000 points and not picked up yet (one waits on the field at a time,
     /// an unused one comes back on the next level)
     private static var lightningsOwed = 0
+    /// Easy level: always on EASY difficulty, after 3 losses in a row on NORMAL, never on HARD
     static var isEasyMode: Bool {
-        CheatSettings.Force.apply(CheatSettings.shared.active.easyLevel, to: consecutiveLosses >= 3,
-                                  firstLevel: isCheatFirstLevel)
+        let natural: Bool
+        switch GameSettings.shared.difficulty {
+        case .easy: natural = true
+        case .normal: natural = consecutiveLosses >= 3
+        case .hard: natural = false
+        }
+        return CheatSettings.Force.apply(CheatSettings.shared.active.easyLevel, to: natural,
+                                         firstLevel: isCheatFirstLevel)
     }
     /// This level is the first of the game (the cheat start level): ONCE cheats apply here only
     private static var isCheatFirstLevel = false

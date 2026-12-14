@@ -3,6 +3,7 @@ import SpriteKit
 class OptionsScene: SKScene {
 
     private var controlsToggle: SKNode!
+    private var difficultyButtons: [GameSettings.Difficulty: SKNode] = [:]
     /// Color buttons per player (index 0 = player 1, 1 = player 2)
     private var colorButtons: [[GameSettings.TankColor: SKNode]] = [[:], [:]]
     private var tankPreviews: [SKNode] = []
@@ -39,6 +40,9 @@ class OptionsScene: SKScene {
 
         // Tank Color Section
         setupColorSection()
+
+        // Difficulty: one row under the tank colors, above the bottom buttons
+        setupDifficultySection()
 
         // Back button and the controls screen (keys and touch layout per player)
         let backButton = createButton(text: "BACK", position: CGPoint(x: size.width / 2 - 95, y: size.height * 0.1))
@@ -116,6 +120,56 @@ class OptionsScene: SKScene {
         container.addChild(label)
 
         return container
+    }
+
+    // MARK: - Difficulty Section
+
+    private func setupDifficultySection() {
+        let rowY = size.height * 0.22 - 5
+        let buttonWidth: CGFloat = 92
+        let spacing: CGFloat = 100
+        let labelWidth: CGFloat = 105
+        let difficulties = GameSettings.Difficulty.allCases
+        let rowWidth = labelWidth + CGFloat(difficulties.count) * spacing
+        let startX = rightColumnX - rowWidth / 2
+
+        let label = SKLabelNode(text: "Difficulty")
+        label.fontName = "Helvetica-Bold"
+        label.fontSize = 20
+        label.fontColor = .white
+        label.horizontalAlignmentMode = .left
+        label.verticalAlignmentMode = .center
+        label.position = CGPoint(x: startX, y: rowY)
+        addChild(label)
+
+        for (index, difficulty) in difficulties.enumerated() {
+            let button = SKNode()
+            button.position = CGPoint(x: startX + labelWidth + spacing * CGFloat(index) + buttonWidth / 2, y: rowY)
+            button.name = "difficulty_\(difficulty.rawValue)"
+
+            let bg = SKShapeNode(rectOf: CGSize(width: buttonWidth, height: 32), cornerRadius: 6)
+            bg.lineWidth = 2
+            bg.name = "bg"
+            button.addChild(bg)
+
+            let text = SKLabelNode(text: difficulty.displayName)
+            text.fontName = "Helvetica-Bold"
+            text.fontSize = 16
+            text.verticalAlignmentMode = .center
+            text.name = "label"
+            button.addChild(text)
+
+            addChild(button)
+            difficultyButtons[difficulty] = button
+        }
+        updateDifficultyButtons()
+    }
+
+    private func updateDifficultyButtons() {
+        let current = GameSettings.shared.difficulty
+        for (difficulty, button) in difficultyButtons {
+            updateToggleVisual(button, isSelected: difficulty == current)
+        }
     }
 
     // MARK: - Volume Section
@@ -420,6 +474,16 @@ class OptionsScene: SKScene {
             if name == "volumePlus" {
                 setVolumeLevel(SoundManager.shared.volumeLevel + 1)
                 return
+            }
+
+            // Difficulty
+            for difficulty in GameSettings.Difficulty.allCases {
+                let buttonName = "difficulty_\(difficulty.rawValue)"
+                if name == buttonName || node.parent?.name == buttonName {
+                    GameSettings.shared.difficulty = difficulty
+                    updateDifficultyButtons()
+                    return
+                }
             }
 
             // Controls toggle

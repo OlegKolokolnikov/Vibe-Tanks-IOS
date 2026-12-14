@@ -10,6 +10,15 @@ class GameSettings {
     private let player2ColorKey = "player2TankColor"
     private let volumeKey = "volumeLevel"
     private let mutedKey = "isMuted"
+    private let difficultyKey = "difficulty"
+
+    /// EASY: every level is an easy level. NORMAL: as usual (easy levels after 3 losses in a row).
+    /// HARD: 70% of the enemy tanks are heavy, and no easy levels.
+    enum Difficulty: String, CaseIterable {
+        case easy, normal, hard
+
+        var displayName: String { rawValue.uppercased() }
+    }
 
     enum TankColor: String, CaseIterable {
         case yellow = "yellow"
@@ -70,6 +79,12 @@ class GameSettings {
     var highScore: Int {
         get { max(UserDefaults.standard.integer(forKey: "highScore"), 250) }
         set { UserDefaults.standard.set(newValue, forKey: "highScore") }
+    }
+
+    /// Game difficulty (default NORMAL)
+    var difficulty: Difficulty {
+        get { UserDefaults.standard.string(forKey: difficultyKey).flatMap(Difficulty.init) ?? .normal }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: difficultyKey) }
     }
 
     /// All sound muted (volume level is kept, so unmuting restores it)
