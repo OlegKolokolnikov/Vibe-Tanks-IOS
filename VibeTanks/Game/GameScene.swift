@@ -291,6 +291,9 @@ class GameScene: SKScene {
     private var magicSpawnedThisLevel = false
     /// Gzhel levels played in a row (5 in a row opens the secret Gorodets bonus stage)
     private var gzhelStreak: Int = 0
+    /// Gzhel levels played since the last boss level (or since level 1), in a row or not:
+    /// 5 of them turn the next boss level into the rat's bonus stage
+    private var gzhelSinceBoss: Int = 0
     /// Secret bonus stage: Gorodets painted border, enemy tanks look like birds
     private var bonusStage: Bool = false
     private var ufoEscapedThisLevel: Bool = false  // Track if UFO escapes to trigger alien mode next level
@@ -298,13 +301,14 @@ class GameScene: SKScene {
     // Level initialization
     init(size: CGSize, level: Int = 1, score: Int = 0, lives: Int = 3, sessionSeed: UInt64 = 0, powerUps: PlayerPowerUps = PlayerPowerUps(), gzhelBorder: Bool = false, alienMode: Bool = false,
          playerCount: Int = 1, player2Lives: Int = 3, player2PowerUps: PlayerPowerUps = PlayerPowerUps(), player2Score: Int = 0,
-         friend: FriendCarry? = nil, gzhelStreak: Int = 0, bonusStage: Bool = false,
+         friend: FriendCarry? = nil, gzhelStreak: Int = 0, gzhelSinceBoss: Int = 0, bonusStage: Bool = false,
          continues: Int = GameConstants.startingContinues, startSteelBase: Bool = false, previousLevelFrames: Int? = nil) {
         self.previousLevelFrames = previousLevelFrames
         self.continues = continues
         self.startSteelBase = startSteelBase
         self.returningFriend = friend
         self.gzhelStreak = gzhelStreak
+        self.gzhelSinceBoss = gzhelSinceBoss
         self.level = level
         self.scores = [score, player2Score]
         self.initialLives = lives
@@ -4050,12 +4054,16 @@ class GameScene: SKScene {
 
         // Five Gzhel levels in a row open the secret Gorodets bonus stage
         var streak = showGzhelBorder ? gzhelStreak + 1 : 0
-        let nextIsBonus = streak >= GameConstants.gzhelLevelsForBonusStage
+        // Five Gzhel levels since the last boss level (not necessarily in a row) make the next boss level the rat's stage
+        let interval = GameConstants.bossLevelInterval
+        let sinceBoss = level % interval == 0 ? 0 : gzhelSinceBoss + (showGzhelBorder ? 1 : 0)
+        let nextIsRatStage = (level + 1) % interval == 0 && sinceBoss >= GameConstants.gzhelLevelsForBonusStage
+        let nextIsBonus = streak >= GameConstants.gzhelLevelsForBonusStage || nextIsRatStage
         if nextIsBonus { streak = 0 }
 
         let newScene = GameScene(size: size, level: level + 1, score: score, lives: playerTank.lives, sessionSeed: sessionSeed, powerUps: powerUps, gzhelBorder: earnedGzhel && !nextIsBonus, alienMode: nextAlienMode,
                                  playerCount: playerCount, player2Lives: player2Tank?.lives ?? 3, player2PowerUps: powerUps2,
-                                 player2Score: scores[1], friend: friend, gzhelStreak: streak, bonusStage: nextIsBonus,
+                                 player2Score: scores[1], friend: friend, gzhelStreak: streak, gzhelSinceBoss: sinceBoss, bonusStage: nextIsBonus,
                                  continues: continues, previousLevelFrames: levelFrames)
         newScene.scaleMode = scaleMode
         view?.presentScene(newScene, transition: .fade(withDuration: 0.5))
