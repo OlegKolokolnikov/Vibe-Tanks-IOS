@@ -3098,6 +3098,11 @@ class GameScene: SKScene {
 
         for row in 2..<24 {
             for col in 2..<24 {
+                // Not on an enemy spawn area: a tank appearing there would pick it up
+                // while it can't even move yet
+                let atEnemySpawn = row <= 4 && (col <= 4 || (10...15).contains(col) || col >= 21)
+                if atEnemySpawn { continue }
+
                 let position = CGPoint(
                     x: CGFloat(col) * tileSize + tileSize / 2,
                     y: CGFloat(GameConstants.mapHeight - 1 - row) * tileSize + tileSize / 2
