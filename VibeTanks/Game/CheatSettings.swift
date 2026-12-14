@@ -66,6 +66,13 @@ final class CheatSettings {
         var easyLevel: Force?
 
         var crazyMode = false
+
+        // Score every player starts the game with (optional so older saved configs still load; nil = 0)
+        var startScore: Int?
+        var startScoreValue: Int {
+            get { startScore ?? 0 }
+            set { startScore = newValue == 0 ? nil : newValue }
+        }
     }
 
     /// Speed and fire-rate multipliers the cheat screen offers
@@ -74,6 +81,7 @@ final class CheatSettings {
     static let levelSteps = Array(1...10) + [15, 20, 25, 30, 40, 50, 75, 100]
     static let enemyCountSteps = [0, 1, 5, 10, 20, 30, 50, 75, 100, 200, 500, 1000]
     static let onScreenSteps = [0] + Array(1...20)
+    static let scoreSteps = [0, 500, 1000, 5000, 9000, 9900, 9990, 20000, 50000]
 
     private let storageKey = "cheatConfig"
 

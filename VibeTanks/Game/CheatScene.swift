@@ -84,7 +84,8 @@ class CheatScene: SKScene {
                 listRow("SPEED", \.playerSpeed, CheatSettings.factorSteps, format: CheatScene.factorText),
                 listRow("FIRE RATE", \.playerFireRate, CheatSettings.factorSteps, format: CheatScene.factorText),
                 listRow("LIVES", \.playerLives, CheatSettings.livesSteps) { "\($0)" },
-                listRow("START LEVEL", \.startLevel, CheatSettings.levelSteps) { "\($0)" }
+                listRow("START LEVEL", \.startLevel, CheatSettings.levelSteps) { "\($0)" },
+                listRow("START SCORE", \.startScoreValue, CheatSettings.scoreSteps) { "\($0)" }
             ]
         case .powerUps:
             return [

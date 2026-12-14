@@ -1250,10 +1250,10 @@ class GameScene: SKScene {
     static func newGame(size: CGSize, playerCount: Int) -> GameScene {
         let cheats = CheatSettings.shared.active
         lightningsOwed = 0
-        return GameScene(size: size, level: cheats.startLevel, score: 0,
+        return GameScene(size: size, level: cheats.startLevel, score: cheats.startScoreValue,
                          lives: startLives(), sessionSeed: UInt64.random(in: 1..<UInt64.max),
                          powerUps: startPowerUps(), playerCount: playerCount,
-                         player2Lives: startLives(), player2PowerUps: startPowerUps(),
+                         player2Lives: startLives(), player2PowerUps: startPowerUps(), player2Score: cheats.startScoreValue,
                          startSteelBase: cheats.steelBase)
     }
 
