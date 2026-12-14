@@ -304,8 +304,10 @@ class GameScene: SKScene {
     /// Gzhel levels played since the last boss level (or since level 1), in a row or not:
     /// 5 of them turn the next boss level into the rat's bonus stage
     private var gzhelSinceBoss: Int = 0
-    /// Secret bonus stage: Gorodets painted border, enemy tanks look like birds
+    /// Secret bonus stage (only on a boss level: the rat's stage): Gorodets painted border, enemy tanks look like birds
     private var bonusStage: Bool = false
+    /// A bonus earned for a level without a boss: a regular stage, only the woman sits at the base
+    private var womanStage: Bool = false
     /// The bonus stage was earned by 5 Gzhel levels in a row (on the rat's stage the players become birds)
     private var bonusFromStreak: Bool = false
     private var ufoEscapedThisLevel: Bool = false  // Track if UFO escapes to trigger alien mode next level
@@ -333,8 +335,12 @@ class GameScene: SKScene {
         let cheats = CheatSettings.shared.active
         let first = level == cheats.startLevel
         GameScene.isCheatFirstLevel = first
-        self.bonusStage = CheatSettings.Force.apply(cheats.bonusLevel, to: bonusStage, firstLevel: first)
-        self.showGzhelBorder = !self.bonusStage && CheatSettings.Force.apply(cheats.gzhelLevel, to: gzhelBorder, firstLevel: first)
+        let bonus = CheatSettings.Force.apply(cheats.bonusLevel, to: bonusStage, firstLevel: first)
+        let bossLevel = CheatSettings.Force.apply(cheats.bossLevel, to: level % GameConstants.bossLevelInterval == 0, firstLevel: first)
+        // The bonus stage needs a boss level (the rat's stage); otherwise it's a regular stage with the woman at the base
+        self.bonusStage = bonus && bossLevel
+        self.womanStage = bonus && !bossLevel
+        self.showGzhelBorder = !bonus && CheatSettings.Force.apply(cheats.gzhelLevel, to: gzhelBorder, firstLevel: first)
         self.alienMode = CheatSettings.Force.apply(cheats.alienLevel, to: alienMode, firstLevel: first)
         self.sessionSeed = sessionSeed == 0 ? UInt64.random(in: 0..<UInt64.max) : sessionSeed
         super.init(size: size)
@@ -1163,13 +1169,15 @@ class GameScene: SKScene {
             x: CGFloat(baseCol) * GameConstants.tileSize + GameConstants.tileSize / 2,
             y: CGFloat(GameConstants.mapHeight - 1 - baseRow) * GameConstants.tileSize + GameConstants.tileSize / 2
         )
-        // Who sits at the base: woman on the bonus stage (a rat if it has a boss),
+        // Who sits at the base: a rat on the bonus stage, the woman on a bonus earned without a boss,
         // alien in alien mode (red on a boss level), a dog on boss levels, otherwise the cat
         let resident: Base.Resident
         if bonusStage {
-            resident = isBossLevel ? .rat : .woman
+            resident = .rat
             // The rat's stage hides a cheese that appears somewhere between 10 and 70 seconds in
-            if isBossLevel { cheeseSpawnFrame = Int.random(in: 600...4200) }
+            cheeseSpawnFrame = Int.random(in: 600...4200)
+        } else if womanStage {
+            resident = .woman
         } else if alienMode {
             resident = .alien
         } else if isBossLevel {
@@ -4179,7 +4187,7 @@ class GameScene: SKScene {
         // The friend sat out the bonus stage: it comes back on the level after it
         if bonusStage && !CheatSettings.shared.isCrazy { friend = returningFriend }
 
-        // Five Gzhel levels in a row open the secret Gorodets bonus stage
+        // Five Gzhel levels in a row open the secret Gorodets bonus stage (the woman's regular stage if the next level has no boss)
         var streak = showGzhelBorder ? gzhelStreak + 1 : 0
         // Five Gzhel levels since the last boss level (not necessarily in a row) make the next boss level the rat's stage
         let interval = GameConstants.bossLevelInterval
