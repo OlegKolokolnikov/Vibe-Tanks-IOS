@@ -127,8 +127,10 @@ class EnemySpawner {
         }
 
         // Alien mode: one random heavy tank is replaced by the small alien
+        // (never the last one on a boss level: that slot becomes the boss below)
+        let lastSlotIsBoss = hasBoss && !result.isEmpty
         if GameScene.isAlienModeActive,
-           let alienIndex = result.indices.filter({ result[$0] == .heavy }).randomElement() {
+           let alienIndex = result.indices.filter({ result[$0] == .heavy && !(lastSlotIsBoss && $0 == result.count - 1) }).randomElement() {
             result[alienIndex] = .alien
         }
 
@@ -138,7 +140,7 @@ class EnemySpawner {
         }
 
         // Boss level: the very last tank is the boss
-        if hasBoss, !result.isEmpty {
+        if lastSlotIsBoss {
             result[result.count - 1] = .boss
         }
 
