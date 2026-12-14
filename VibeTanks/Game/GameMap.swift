@@ -82,75 +82,48 @@ class GameMap: SKNode {
         return randomSource.nextBool()
     }
 
+    private func pick<T>(_ items: [T]) -> T? {
+        return items.isEmpty ? nil : items[randomInt(in: 0..<items.count)]
+    }
+
     // MARK: - Level Generation
 
+    /// Every level has a theme. They come round in this order, so two levels in a row never
+    /// look alike; the seed makes each visit to a theme different.
+    private enum Theme: CaseIterable {
+        case city, river, forest, fortress, winter, maze, islands
+    }
+
+    /// 0 on level 1, rising to 1 by level 13: more walls, and more of them steel
+    private var toughness: Double = 0
+
     private func generateLevel(levelNumber: Int) {
-        // Clear to empty
+        // Empty field inside a steel border
         for row in 0..<mapHeight {
             for col in 0..<mapWidth {
-                tiles[row][col] = .empty
+                let border = row == 0 || row == mapHeight - 1 || col == 0 || col == mapWidth - 1
+                tiles[row][col] = border ? .steel : .empty
             }
         }
 
-        // Create border walls (steel)
-        for i in 0..<mapWidth {
-            tiles[0][i] = .steel
-            tiles[mapHeight - 1][i] = .steel
-        }
-        for i in 0..<mapHeight {
-            tiles[i][0] = .steel
-            tiles[i][mapWidth - 1] = .steel
-        }
-
-        // Generate 2-4 main geometric structures
-        let numMainStructures = 2 + randomInt(in: 0...2)
-        for _ in 0..<numMainStructures {
-            generateGeometricShape()
+        let level = max(1, levelNumber)
+        toughness = min(1, Double(level - 1) / 12)
+        let themes = Theme.allCases
+        switch themes[(level - 1) % themes.count] {
+        case .city: generateCity()
+        case .river: generateRiver()
+        case .forest: generateForest()
+        case .fortress: generateFortress()
+        case .winter: generateWinter()
+        case .maze: generateMaze()
+        case .islands: generateIslands()
         }
 
-        // Add symmetric patterns
-        if randomDouble() < 0.7 {
-            generateSymmetricPattern()
-        }
+        // Not too bare: later levels have more to hide behind and shoot through
+        fillUp(toEmpty: 0.66 - 0.08 * toughness)
 
-        // Add corridors/walls
-        let numCorridors = 1 + randomInt(in: 0...2)
-        for _ in 0..<numCorridors {
-            generateCorridor()
-        }
-
-        // Add water features - ensure at least 10% of playable area is water
-        let numWater = 4 + randomInt(in: 0...3) // 4-7 water features for good coverage
-        for _ in 0..<numWater {
-            generateWaterFeature()
-        }
-
-        // Ensure minimum water coverage (10% of playable area)
-        ensureMinimumWaterCoverage()
-
-        // Add tree patches
-        let numTrees = 1 + randomInt(in: 0...2)
-        for _ in 0..<numTrees {
-            generateTreePatch()
-        }
-
-        // Add ice patches - ensure at least 10% of playable area is ice
-        let numIce = 5 + randomInt(in: 0...4) // 5-9 patches for good coverage
-        for _ in 0..<numIce {
-            generateIcePatch()
-        }
-
-        // Ensure minimum ice coverage (10% of playable area)
-        ensureMinimumIceCoverage()
-
-        // Add random scattered blocks
-        let numScattered = 5 + randomInt(in: 0...9)
-        for _ in 0..<numScattered {
-            generateScatteredBlocks()
-        }
-
-        // Ensure minimum content (less than 50% empty)
-        ensureMinimumContent()
+        // The themes are mirrored left/right; a little battle damage keeps them from looking sterile
+        weather()
 
         // Clear spawn areas (after every shape, so nothing is placed over them again)
         clearSpawnAreas()
@@ -160,6 +133,334 @@ class GameMap: SKNode {
 
         // Never lock anyone in: open a way through steel/water if a spawn is cut off
         ensureSpawnsReachable()
+    }
+
+    // MARK: - Themes
+
+    /// City: wall blocks on a regular street grid, the classic look
+    private func generateCity() {
+        // 2x2 blocks with one-tile streets between them, a wider avenue down the middle
+        let blockRows = [4, 7, 10, 13, 16, 19]
+        let blockCols = [1, 4, 7, 10]
+        let skipChance = 0.12 - 0.08 * toughness
+        for row in blockRows {
+            for (index, col) in blockCols.enumerated() {
+                let roll = randomDouble()
+                if roll < skipChance { continue }
+                if roll < skipChance + 0.1 {
+                    fillRect(row, col, 2, 2, .forest)
+                    continue
+                }
+                let type = wallType()
+                switch randomInt(in: 0...9) {
+                case 0...3: fillRect(row, col, 2, 2, type)          // Square block
+                case 4: fillRect(row - 1, col, 3, 2, type)          // Tower
+                case 5: fillRect(row, col, 1, 2, type)              // Low wall
+                case 6: fillRect(row, col, 2, 1, type)              // Post
+                default:
+                    // Long wall joining this block to the next one across the street
+                    let width = index < blockCols.count - 1 ? 5 : 2
+                    fillRect(row, col, 1, width, type)
+                }
+            }
+        }
+        // A frozen street or two
+        for _ in 0..<randomInt(in: 0...2) {
+            let row = pick([6, 9, 12, 15])!
+            let start = randomInt(in: 1...6)
+            fillRect(row, start, 1, randomInt(in: 4...8), .ice)
+        }
+    }
+
+    /// River: a wide river across the middle with fords of ice; fortified banks
+    private func generateRiver() {
+        let top = 10 + randomInt(in: 0...3)
+        var offset = 0
+        var riverRow = Array(repeating: top, count: mapWidth)
+        for col in 1...(mapWidth / 2 - 1) {
+            if randomDouble() < 0.35 {
+                offset = max(-1, min(1, offset + (randomBool() ? 1 : -1)))
+            }
+            riverRow[col] = top + offset
+            put(top + offset, col, .water)
+            put(top + offset + 1, col, .water)
+            // Wide stretches
+            if randomDouble() < 0.25 { put(top + offset + 2, col, .water) }
+        }
+
+        // Fords: 2 tiles wide, one in each outer third (mirrored), sometimes one in the middle
+        var fords = [randomInt(in: 2...4), randomInt(in: 7...9)]
+        if randomBool() { fords.append(11) }
+        for ford in fords {
+            for col in ford...(ford + 1) {
+                let r = riverRow[min(col, mapWidth / 2 - 1)]
+                for row in (r - 1)...(r + 3) where tiles[row][col] == .water {
+                    put(row, col, .ice)
+                }
+            }
+            // Bridgehead cover on both banks
+            let r = riverRow[ford]
+            let cover = wallType()
+            put(r - 2, ford - 1, cover)
+            put(r - 2, ford + 2, cover)
+            put(r + 4, ford - 1, wallType())
+            put(r + 4, ford + 2, wallType())
+        }
+
+        // North bank: scattered blocks and woods; south bank: walls guarding the base
+        scatterPieces(rows: 4...(top - 3), count: 5 + Int(4 * toughness))
+        scatterPieces(rows: (top + 5)...21, count: 5 + Int(4 * toughness))
+        paintBlob(rows: 4...(top - 2), cols: 1...12, fill: 0.38, type: .forest)
+    }
+
+    /// Forest: big woods to hide in, with walls hidden inside them
+    private func generateForest() {
+        let woods = blob(rows: 3...21, cols: 1...12, fill: 0.5)
+        for row in 3...21 {
+            for col in 1...12 where woods[row][col] {
+                put(row, col, randomDouble() < 0.1 + 0.08 * toughness ? wallType() : .forest)
+            }
+        }
+        scatterPieces(rows: 4...20, count: 4 + Int(4 * toughness), onlyOnEmpty: true)
+    }
+
+    /// Fortress: the base sits inside a walled keep behind a moat; towers guard the field
+    private func generateFortress() {
+        // Keep: a double brick wall with gates in front and at the sides, steel corner towers
+        let wallRow = 16
+        fillRect(wallRow, 4, 2, 9, .brick)
+        fillRect(wallRow, 4, 6, 2, .brick)
+        fillRect(wallRow, 8, 2, 2, .empty)                     // Front gate
+        fillRect(19, 4, 2, 2, .empty)                          // Side gate
+        fillRect(wallRow - 1, 3, 2, 2, steelOr(.brick))        // Corner towers
+        put(wallRow, 7, steelOr(.brick))                       // Gate posts
+        put(wallRow, 10, steelOr(.brick))
+
+        // Moat in front of the keep, crossed by bridges
+        let moatRow = 12 + randomInt(in: 0...1)
+        for col in 1...12 {
+            put(moatRow, col, .water)
+            put(moatRow + 1, col, .water)
+        }
+        for bridge in [randomInt(in: 2...4), randomInt(in: 7...10)] {
+            fillRect(moatRow, bridge, 2, 2, .empty)
+            put(moatRow - 1, bridge - 1, .brick)               // Bridge guard posts
+            put(moatRow - 1, bridge + 2, .brick)
+        }
+
+        // Watchtowers out in the field: steel core in brick
+        for _ in 0..<(3 + Int(2 * toughness)) {
+            let row = randomInt(in: 4...(moatRow - 4)), col = randomInt(in: 1...10)
+            fillRect(row, col, 2, 2, .brick)
+            put(row + randomInt(in: 0...1), col + randomInt(in: 0...1), steelOr(.brick))
+        }
+        // Palisade walls between the towers
+        scatterPieces(rows: 4...(moatRow - 2), count: 3 + Int(3 * toughness), onlyOnEmpty: true)
+        paintBlob(rows: 3...(moatRow - 1), cols: 1...12, fill: 0.4, type: .forest, onlyOnEmpty: true)
+        // Courtyard: a little cover around the player's spawn
+        scatterPieces(rows: 19...21, count: 2)
+    }
+
+    /// Winter: ice fields, frozen ponds and steel posts to slide into
+    private func generateWinter() {
+        paintBlob(rows: 3...21, cols: 1...12, fill: 0.55, type: .ice)
+        // Frozen ponds: open water with an icy rim
+        for _ in 0..<randomInt(in: 1...2) {
+            let row = randomInt(in: 5...16), col = randomInt(in: 2...9)
+            fillRect(row - 1, col - 1, 4, 4, .ice)
+            fillRect(row, col, 2, 2, .water)
+        }
+        // Steel posts and snow walls
+        for _ in 0..<(5 + Int(5 * toughness)) {
+            let row = randomInt(in: 4...20), col = randomInt(in: 1...12)
+            put(row, col, randomDouble() < 0.4 + 0.3 * toughness ? .steel : .brick)
+        }
+        scatterPieces(rows: 4...20, count: 2 + Int(2 * toughness))
+        // A few pine clusters
+        for _ in 0..<randomInt(in: 2...3) {
+            let row = randomInt(in: 4...19), col = randomInt(in: 1...10)
+            fillRect(row, col, 2, 2, .forest)
+        }
+    }
+
+    /// Maze: rooms joined by passages, carved out of brick (shoot your own shortcuts)
+    private func generateMaze() {
+        let cellRows = [4, 7, 10, 13, 16, 19]   // Each room is 2x2 tiles, walls are 1 tile
+        let cellCols = [1, 4, 7, 10]
+        for row in 3...21 {
+            for col in 1...12 {
+                put(row, col, randomDouble() < steelChance * 0.6 ? .steel : .brick)
+            }
+        }
+        // Random depth-first maze over the rooms
+        var visited = Array(repeating: Array(repeating: false, count: cellCols.count), count: cellRows.count)
+        var stack = [(0, 0)]
+        visited[0][0] = true
+        func carveRoom(_ r: Int, _ c: Int) { fillRect(cellRows[r], cellCols[c], 2, 2, .empty) }
+        func carveWall(_ r: Int, _ c: Int, _ dr: Int, _ dc: Int) {
+            if dr != 0 {
+                fillRect(cellRows[r] + (dr > 0 ? 2 : -1), cellCols[c], 1, 2, .empty)
+            } else {
+                fillRect(cellRows[r], cellCols[c] + (dc > 0 ? 2 : -1), 2, 1, .empty)
+            }
+        }
+        carveRoom(0, 0)
+        while let (r, c) = stack.last {
+            let options = [(-1, 0), (1, 0), (0, -1), (0, 1)].filter { dr, dc in
+                let nr = r + dr, nc = c + dc
+                return nr >= 0 && nr < cellRows.count && nc >= 0 && nc < cellCols.count && !visited[nr][nc]
+            }
+            guard let (dr, dc) = pick(options) else {
+                stack.removeLast()
+                continue
+            }
+            carveWall(r, c, dr, dc)
+            carveRoom(r + dr, c + dc)
+            visited[r + dr][c + dc] = true
+            stack.append((r + dr, c + dc))
+        }
+        // Knock out extra walls so there are loops, not just dead ends
+        for r in cellRows.indices {
+            for c in cellCols.indices {
+                if r + 1 < cellRows.count && randomDouble() < 0.2 { carveWall(r, c, 1, 0) }
+                if c + 1 < cellCols.count && randomDouble() < 0.2 { carveWall(r, c, 0, 1) }
+            }
+        }
+        // Doors: to the top, to the bottom and across the middle
+        for c in Set([randomInt(in: 0...3), randomInt(in: 0...3)]) { carveWall(0, c, -1, 0) }
+        for c in Set([randomInt(in: 0...3), randomInt(in: 0...3)]) { carveWall(cellRows.count - 1, c, 1, 0) }
+        for r in Set([randomInt(in: 0...5), randomInt(in: 0...5)]) { carveWall(r, cellCols.count - 1, 0, 1) }
+        // Dark rooms (forest) and slippery rooms (ice)
+        for r in cellRows.indices {
+            for c in cellCols.indices {
+                let roll = randomDouble()
+                if roll < 0.12 {
+                    fillRect(cellRows[r], cellCols[c], 2, 2, .forest)
+                } else if roll < 0.2 {
+                    fillRect(cellRows[r], cellCols[c], 2, 2, .ice)
+                }
+            }
+        }
+    }
+
+    /// Islands: lakes with wooded shores; the land between them is fortified
+    private func generateIslands() {
+        let lakes = blob(rows: 4...20, cols: 1...12, fill: 0.52, steps: 4)
+        for row in 4...20 {
+            for col in 1...12 where lakes[row][col] { put(row, col, .water) }
+        }
+        // Wooded shores
+        for row in 3...20 {
+            for col in 1...12 where tiles[row][col] == .empty && randomDouble() < 0.45 {
+                let nearWater = [(-1, 0), (1, 0), (0, -1), (0, 1)].contains { tiles[row + $0][col + $1] == .water }
+                if nearWater { put(row, col, .forest) }
+            }
+        }
+        scatterPieces(rows: 4...21, count: 8 + Int(5 * toughness), onlyOnEmpty: true)
+    }
+
+    // MARK: - Theme Helpers
+
+    /// Chance that a wall is steel: low on early levels, higher later
+    private var steelChance: Double { 0.08 + 0.27 * toughness }
+
+    private func wallType() -> TileType {
+        return randomDouble() < steelChance ? .steel : .brick
+    }
+
+    /// Steel on later levels, otherwise the given type
+    private func steelOr(_ type: TileType) -> TileType {
+        return randomDouble() < 0.3 + 0.7 * toughness ? .steel : type
+    }
+
+    /// Place a tile on the left half and its mirror image on the right
+    private func put(_ row: Int, _ col: Int, _ type: TileType) {
+        placeTile(row: row, col: col, type: type)
+        placeTile(row: row, col: mapWidth - 1 - col, type: type)
+    }
+
+    /// Mirrored rectangle (row, col = top-left corner on the left half)
+    private func fillRect(_ row: Int, _ col: Int, _ height: Int, _ width: Int, _ type: TileType) {
+        for r in row..<(row + height) {
+            for c in col..<(col + width) where c <= mapWidth / 2 - 1 {
+                put(r, c, type)
+            }
+        }
+    }
+
+    /// Small wall pieces (block, wall, post, single) at random spots, mirrored
+    private func scatterPieces(rows: ClosedRange<Int>, count: Int, onlyOnEmpty: Bool = false) {
+        guard rows.lowerBound <= rows.upperBound else { return }
+        let shapes = [(2, 2), (1, 3), (3, 1), (1, 1), (1, 2), (2, 1)]
+        for _ in 0..<count {
+            let (h, w) = pick(shapes)!
+            let row = randomInt(in: rows), col = randomInt(in: 1...(mapWidth / 2 - 1))
+            if onlyOnEmpty && tiles[row][col] != .empty { continue }
+            fillRect(row, col, h, w, wallType())
+        }
+    }
+
+    /// Organic patches: random noise smoothed by a cellular automaton (left half only)
+    private func blob(rows: ClosedRange<Int>, cols: ClosedRange<Int>, fill: Double, steps: Int = 3) -> [[Bool]] {
+        var cells = Array(repeating: Array(repeating: false, count: mapWidth), count: mapHeight)
+        for r in rows { for c in cols { cells[r][c] = randomDouble() < fill } }
+        for _ in 0..<steps {
+            var next = cells
+            for r in rows {
+                for c in cols {
+                    var neighbours = 0
+                    for dr in -1...1 {
+                        for dc in -1...1 where !(dr == 0 && dc == 0) {
+                            let nr = r + dr, nc = c + dc
+                            if rows.contains(nr) && cols.contains(nc) && cells[nr][nc] { neighbours += 1 }
+                        }
+                    }
+                    next[r][c] = neighbours >= 5 || (cells[r][c] && neighbours >= 4)
+                }
+            }
+            cells = next
+        }
+        return cells
+    }
+
+    private func paintBlob(rows: ClosedRange<Int>, cols: ClosedRange<Int>, fill: Double,
+                           type: TileType, onlyOnEmpty: Bool = false) {
+        guard rows.lowerBound <= rows.upperBound else { return }
+        let cells = blob(rows: rows, cols: cols, fill: fill)
+        for r in rows {
+            for c in cols where cells[r][c] && (!onlyOnEmpty || tiles[r][c] == .empty) {
+                put(r, c, type)
+            }
+        }
+    }
+
+    /// Add mirrored wall pieces on open ground until no more than `toEmpty` of the field is empty
+    private func fillUp(toEmpty target: Double) {
+        func emptyShare() -> Double {
+            var empty = 0
+            for row in 1...(mapHeight - 2) {
+                for col in 1...(mapWidth - 2) where tiles[row][col] == .empty { empty += 1 }
+            }
+            return Double(empty) / Double((mapHeight - 2) * (mapWidth - 2))
+        }
+        var attempts = 0
+        while emptyShare() > target && attempts < 40 {
+            scatterPieces(rows: 4...21, count: 1, onlyOnEmpty: true)
+            attempts += 1
+        }
+    }
+
+    /// Battle damage: knock out a few bricks and trees here and there (not mirrored)
+    private func weather() {
+        let chance = 0.02 + 0.05 * randomDouble()
+        for row in 1...(mapHeight - 2) {
+            for col in 1...(mapWidth - 2) {
+                let tile = tiles[row][col]
+                if (tile == .brick || tile == .forest) && randomDouble() < chance {
+                    tiles[row][col] = .empty
+                }
+            }
+        }
     }
 
     // MARK: - Reachability
@@ -225,401 +526,6 @@ class GameMap: SKNode {
         }
     }
 
-    // MARK: - Geometric Shapes
-
-    private func generateGeometricShape() {
-        let shapeType = randomInt(in: 0...7)
-        let centerCol = 4 + randomInt(in: 0...(mapWidth - 9))
-        let centerRow = 5 + randomInt(in: 0...(mapHeight - 15))
-        let type: TileType = randomDouble() < 0.75 ? .brick : .steel
-
-        switch shapeType {
-        case 0: generateHollowRectangle(startRow: centerRow, startCol: centerCol, type: type)
-        case 1: generateCross(centerRow: centerRow, centerCol: centerCol, type: type)
-        case 2: generateDiamond(centerRow: centerRow, centerCol: centerCol, type: type)
-        case 3: generateLShape(startRow: centerRow, startCol: centerCol, type: type)
-        case 4: generateTShape(startRow: centerRow, startCol: centerCol, type: type)
-        case 5: generateUShape(startRow: centerRow, startCol: centerCol, type: type)
-        case 6: generateZigzag(startRow: centerRow, startCol: centerCol, type: type)
-        default: generateSpiral(centerRow: centerRow, centerCol: centerCol, type: type)
-        }
-    }
-
-    private func generateHollowRectangle(startRow: Int, startCol: Int, type: TileType) {
-        let w = 4 + randomInt(in: 0...3)
-        let h = 3 + randomInt(in: 0...2)
-
-        for col in startCol..<(startCol + w) {
-            placeTile(row: startRow, col: col, type: type)
-            placeTile(row: startRow + h - 1, col: col, type: type)
-        }
-        for row in startRow..<(startRow + h) {
-            placeTile(row: row, col: startCol, type: type)
-            placeTile(row: row, col: startCol + w - 1, type: type)
-        }
-        // Opening
-        let opening = randomInt(in: 0...3)
-        switch opening {
-        case 0: placeTile(row: startRow, col: startCol + w / 2, type: .empty)
-        case 1: placeTile(row: startRow + h - 1, col: startCol + w / 2, type: .empty)
-        case 2: placeTile(row: startRow + h / 2, col: startCol, type: .empty)
-        default: placeTile(row: startRow + h / 2, col: startCol + w - 1, type: .empty)
-        }
-    }
-
-    private func generateCross(centerRow: Int, centerCol: Int, type: TileType) {
-        let armLength = 2 + randomInt(in: 0...2)
-        for i in -armLength...armLength {
-            placeTile(row: centerRow + i, col: centerCol, type: type)
-            placeTile(row: centerRow, col: centerCol + i, type: type)
-        }
-    }
-
-    private func generateDiamond(centerRow: Int, centerCol: Int, type: TileType) {
-        let size = 2 + randomInt(in: 0...1)
-        for i in 0...size {
-            placeTile(row: centerRow - i, col: centerCol - (size - i), type: type)
-            placeTile(row: centerRow - i, col: centerCol + (size - i), type: type)
-            placeTile(row: centerRow + i, col: centerCol - (size - i), type: type)
-            placeTile(row: centerRow + i, col: centerCol + (size - i), type: type)
-        }
-    }
-
-    private func generateLShape(startRow: Int, startCol: Int, type: TileType) {
-        let vertLen = 3 + randomInt(in: 0...2)
-        let horizLen = 3 + randomInt(in: 0...2)
-        let flipped = randomBool()
-        let rotated = randomBool()
-
-        for i in 0..<vertLen {
-            let col = flipped ? startCol + horizLen - 1 : startCol
-            placeTile(row: startRow + i, col: col, type: type)
-        }
-        let horizRow = rotated ? startRow : startRow + vertLen - 1
-        for i in 0..<horizLen {
-            placeTile(row: horizRow, col: startCol + i, type: type)
-        }
-    }
-
-    private func generateTShape(startRow: Int, startCol: Int, type: TileType) {
-        let topWidth = 4 + randomInt(in: 0...2)
-        let stemHeight = 2 + randomInt(in: 0...2)
-
-        for i in 0..<topWidth {
-            placeTile(row: startRow, col: startCol + i, type: type)
-        }
-        let stemCol = startCol + topWidth / 2
-        for i in 1...stemHeight {
-            placeTile(row: startRow + i, col: stemCol, type: type)
-        }
-    }
-
-    private func generateUShape(startRow: Int, startCol: Int, type: TileType) {
-        let w = 3 + randomInt(in: 0...2)
-        let h = 3 + randomInt(in: 0...1)
-
-        for i in 0..<h {
-            placeTile(row: startRow + i, col: startCol, type: type)
-            placeTile(row: startRow + i, col: startCol + w - 1, type: type)
-        }
-        for i in 0..<w {
-            placeTile(row: startRow + h - 1, col: startCol + i, type: type)
-        }
-    }
-
-    private func generateZigzag(startRow: Int, startCol: Int, type: TileType) {
-        let segments = 2 + randomInt(in: 0...1)
-        let segLen = 2 + randomInt(in: 0...1)
-        var goingRight = randomBool()
-        var row = startRow
-        var col = startCol
-
-        for _ in 0..<segments {
-            for i in 0..<segLen {
-                placeTile(row: row, col: col + (goingRight ? i : -i), type: type)
-            }
-            col += goingRight ? segLen - 1 : -(segLen - 1)
-            for i in 1..<segLen {
-                placeTile(row: row + i, col: col, type: type)
-            }
-            row += segLen - 1
-            goingRight = !goingRight
-        }
-    }
-
-    private func generateSpiral(centerRow: Int, centerCol: Int, type: TileType) {
-        let spiral = [(0, 0), (0, 1), (0, 2), (0, 3), (1, 3), (2, 3), (2, 2), (2, 1), (2, 0), (1, 0)]
-        for offset in spiral {
-            placeTile(row: centerRow + offset.0, col: centerCol + offset.1, type: type)
-        }
-    }
-
-    // MARK: - Symmetric Patterns
-
-    private func generateSymmetricPattern() {
-        let patternType = randomInt(in: 0...2)
-        let centerCol = mapWidth / 2
-        let type: TileType = randomDouble() < 0.7 ? .brick : .steel
-
-        switch patternType {
-        case 0: generateSymmetricWalls(centerCol: centerCol, type: type)
-        case 1: generateSymmetricPillars(centerCol: centerCol, type: type)
-        default: generateSymmetricMaze(centerCol: centerCol, type: type)
-        }
-    }
-
-    private func generateSymmetricWalls(centerCol: Int, type: TileType) {
-        let wallRow = 8 + randomInt(in: 0...5)
-        let wallLength = 3 + randomInt(in: 0...3)
-        let offset = 3 + randomInt(in: 0...3)
-
-        for i in 0..<wallLength {
-            placeTile(row: wallRow + i, col: centerCol - offset, type: type)
-            placeTile(row: wallRow + i, col: centerCol + offset - 1, type: type)
-        }
-    }
-
-    private func generateSymmetricPillars(centerCol: Int, type: TileType) {
-        let numPillars = 2 + randomInt(in: 0...1)
-        let spacing = 4 + randomInt(in: 0...2)
-
-        for p in 0..<numPillars {
-            let row = 6 + p * spacing
-            let offset = 4 + randomInt(in: 0...3)
-
-            placeTile(row: row, col: centerCol - offset, type: type)
-            placeTile(row: row + 1, col: centerCol - offset, type: type)
-            placeTile(row: row, col: centerCol - offset + 1, type: type)
-            placeTile(row: row + 1, col: centerCol - offset + 1, type: type)
-
-            placeTile(row: row, col: centerCol + offset - 2, type: type)
-            placeTile(row: row + 1, col: centerCol + offset - 2, type: type)
-            placeTile(row: row, col: centerCol + offset - 1, type: type)
-            placeTile(row: row + 1, col: centerCol + offset - 1, type: type)
-        }
-    }
-
-    private func generateSymmetricMaze(centerCol: Int, type: TileType) {
-        let pattern = [(6, -6), (6, -5), (7, -5), (10, -8), (10, -7), (11, -7), (11, -6), (14, -5), (14, -4), (14, -3), (15, -3)]
-
-        for pos in pattern {
-            placeTile(row: pos.0, col: centerCol + pos.1, type: type)
-            placeTile(row: pos.0, col: centerCol - pos.1 - 1, type: type)
-        }
-    }
-
-    // MARK: - Corridors
-
-    private func generateCorridor() {
-        let horizontal = randomBool()
-        let type: TileType = randomDouble() < 0.6 ? .brick : .steel
-
-        if horizontal {
-            let row = 5 + randomInt(in: 0...(mapHeight - 13))
-            let startCol = 2 + randomInt(in: 0...4)
-            let length = 4 + randomInt(in: 0...7)
-            for i in 0..<length {
-                placeTile(row: row, col: startCol + i, type: type)
-            }
-            if length > 4 {
-                placeTile(row: row, col: startCol + length / 2, type: .empty)
-            }
-        } else {
-            let col = 3 + randomInt(in: 0...(mapWidth - 7))
-            let startRow = 4 + randomInt(in: 0...4)
-            let length = 3 + randomInt(in: 0...5)
-            for i in 0..<length {
-                placeTile(row: startRow + i, col: col, type: type)
-            }
-            if length > 3 {
-                placeTile(row: startRow + length / 2, col: col, type: .empty)
-            }
-        }
-    }
-
-    // MARK: - Water Features
-
-    private func generateWaterFeature() {
-        let featureType = randomInt(in: 0...2)
-        switch featureType {
-        case 0: generateWaterPool()
-        case 1: generateWaterRiver()
-        default: generateWaterLake()
-        }
-    }
-
-    private func generateWaterPool() {
-        let poolRow = 6 + randomInt(in: 0...(mapHeight - 15))
-        let poolCol = 3 + randomInt(in: 0...(mapWidth - 9))
-        let poolWidth = 2 + randomInt(in: 0...1)
-        let poolHeight = 2 + randomInt(in: 0...1)
-
-        for r in 0..<poolHeight {
-            for c in 0..<poolWidth {
-                placeTile(row: poolRow + r, col: poolCol + c, type: .water)
-            }
-        }
-    }
-
-    private func generateWaterRiver() {
-        let horizontal = randomBool()
-        if horizontal {
-            let row = 8 + randomInt(in: 0...(mapHeight - 17))
-            for c in 2...(mapWidth - 4) {
-                let wobble = randomInt(in: -1...1)
-                let actualRow = max(1, min(mapHeight - 2, row + wobble))
-                placeTile(row: actualRow, col: c, type: .water)
-            }
-        } else {
-            let col = 6 + randomInt(in: 0...(mapWidth - 13))
-            for r in 2...(mapHeight - 9) {
-                let wobble = randomInt(in: -1...1)
-                let actualCol = max(1, min(mapWidth - 2, col + wobble))
-                placeTile(row: r, col: actualCol, type: .water)
-            }
-        }
-    }
-
-    private func generateWaterLake() {
-        let lakeRow = 8 + randomInt(in: 0...(mapHeight - 19))
-        let lakeCol = 5 + randomInt(in: 0...(mapWidth - 13))
-        let lakeSize = 3 + randomInt(in: 0...1)
-
-        for r in -lakeSize...lakeSize {
-            for c in -lakeSize...lakeSize {
-                if r * r + c * c <= lakeSize * lakeSize {
-                    placeTile(row: lakeRow + r, col: lakeCol + c, type: .water)
-                }
-            }
-        }
-    }
-
-    // MARK: - Tree Patches
-
-    private func generateTreePatch() {
-        let patchType = randomInt(in: 0...2)
-        switch patchType {
-        case 0: generateTreeCluster()
-        case 1: generateTreeLine()
-        default: generateTreeForest()
-        }
-    }
-
-    private func generateTreeCluster() {
-        let clusterRow = 4 + randomInt(in: 0...(mapHeight - 11))
-        let clusterCol = 3 + randomInt(in: 0...(mapWidth - 9))
-        let numTrees = 3 + randomInt(in: 0...3)
-
-        for _ in 0..<numTrees {
-            let offsetRow = randomInt(in: -1...1)
-            let offsetCol = randomInt(in: -1...1)
-            placeTile(row: clusterRow + offsetRow, col: clusterCol + offsetCol, type: .forest)
-        }
-    }
-
-    private func generateTreeLine() {
-        let horizontal = randomBool()
-        if horizontal {
-            let row = 3 + randomInt(in: 0...(mapHeight - 9))
-            let startCol = 2 + randomInt(in: 0...4)
-            let length = 3 + randomInt(in: 0...4)
-            for i in 0..<length {
-                placeTile(row: row, col: startCol + i, type: .forest)
-            }
-        } else {
-            let col = 2 + randomInt(in: 0...(mapWidth - 7))
-            let startRow = 3 + randomInt(in: 0...4)
-            let length = 3 + randomInt(in: 0...4)
-            for i in 0..<length {
-                placeTile(row: startRow + i, col: col, type: .forest)
-            }
-        }
-    }
-
-    private func generateTreeForest() {
-        let forestRow = 5 + randomInt(in: 0...(mapHeight - 13))
-        let forestCol = 4 + randomInt(in: 0...(mapWidth - 11))
-        let forestWidth = 3 + randomInt(in: 0...2)
-        let forestHeight = 2 + randomInt(in: 0...1)
-
-        for r in 0..<forestHeight {
-            for c in 0..<forestWidth {
-                if randomDouble() < 0.7 {
-                    placeTile(row: forestRow + r, col: forestCol + c, type: .forest)
-                }
-            }
-        }
-    }
-
-    // MARK: - Ice Patches
-
-    private func generateIcePatch() {
-        let patchType = randomInt(in: 0...1)
-        if patchType == 0 {
-            generateIceRink()
-        } else {
-            generateIcePath()
-        }
-    }
-
-    private func generateIceRink() {
-        let rinkRow = 6 + randomInt(in: 0...(mapHeight - 15))
-        let rinkCol = 4 + randomInt(in: 0...(mapWidth - 11))
-        let rinkWidth = 3 + randomInt(in: 0...2)
-        let rinkHeight = 2 + randomInt(in: 0...1)
-
-        for r in 0..<rinkHeight {
-            for c in 0..<rinkWidth {
-                placeTile(row: rinkRow + r, col: rinkCol + c, type: .ice)
-            }
-        }
-    }
-
-    private func generateIcePath() {
-        let horizontal = randomBool()
-        if horizontal {
-            let row = 8 + randomInt(in: 0...(mapHeight - 17))
-            let startCol = 3 + randomInt(in: 0...4)
-            let length = 4 + randomInt(in: 0...5)
-            for i in 0..<length {
-                placeTile(row: row, col: startCol + i, type: .ice)
-            }
-        } else {
-            let col = 5 + randomInt(in: 0...(mapWidth - 11))
-            let startRow = 4 + randomInt(in: 0...4)
-            let length = 3 + randomInt(in: 0...4)
-            for i in 0..<length {
-                placeTile(row: startRow + i, col: col, type: .ice)
-            }
-        }
-    }
-
-    // MARK: - Scattered Blocks
-
-    private func generateScatteredBlocks() {
-        let row = 2 + randomInt(in: 0...(mapHeight - 7))
-        let col = 2 + randomInt(in: 0...(mapWidth - 5))
-
-        let typeRoll = randomDouble()
-        let type: TileType
-        if typeRoll < 0.5 {
-            type = .brick
-        } else if typeRoll < 0.7 {
-            type = .steel
-        } else if typeRoll < 0.85 {
-            type = .forest
-        } else {
-            type = .water
-        }
-
-        let size = 1 + randomInt(in: 0...1)
-        for r in 0..<size {
-            for c in 0..<size {
-                placeTile(row: row + r, col: col + c, type: type)
-            }
-        }
-    }
-
     // MARK: - Helper Methods
 
     private func placeTile(row: Int, col: Int, type: TileType) {
@@ -629,164 +535,34 @@ class GameMap: SKNode {
         tiles[row][col] = type
     }
 
-    private func ensureMinimumContent() {
-        var attempts = 0
-        while calculateEmptyPercentage() > 0.50 && attempts < 50 {
-            let contentType = randomInt(in: 0...4)
-            switch contentType {
-            case 0: generateGeometricShape()
-            case 1: generateCorridor()
-            case 2: generateScatteredBlocks()
-            case 3: generateTreePatch()
-            default:
-                for _ in 0..<3 { generateScatteredBlocks() }
-            }
-            attempts += 1
-        }
-        if attempts > 0 {
-            clearSpawnAreas()
-        }
-    }
-
-    private func calculateEmptyPercentage() -> Double {
-        var totalPlayable = 0
-        var emptyCount = 0
-
-        for row in 1..<(mapHeight - 1) {
-            for col in 1..<(mapWidth - 1) {
-                totalPlayable += 1
-                if tiles[row][col] == .empty {
-                    emptyCount += 1
-                }
-            }
-        }
-        return Double(emptyCount) / Double(totalPlayable)
-    }
-
-    private func calculateIcePercentage() -> Double {
-        var totalPlayable = 0
-        var iceCount = 0
-
-        for row in 1..<(mapHeight - 1) {
-            for col in 1..<(mapWidth - 1) {
-                totalPlayable += 1
-                if tiles[row][col] == .ice {
-                    iceCount += 1
-                }
-            }
-        }
-        return Double(iceCount) / Double(totalPlayable)
-    }
-
-    private func calculateWaterPercentage() -> Double {
-        var totalPlayable = 0
-        var waterCount = 0
-
-        for row in 1..<(mapHeight - 1) {
-            for col in 1..<(mapWidth - 1) {
-                totalPlayable += 1
-                if tiles[row][col] == .water {
-                    waterCount += 1
-                }
-            }
-        }
-        return Double(waterCount) / Double(totalPlayable)
-    }
-
-    private func ensureMinimumWaterCoverage() {
-        var attempts = 0
-        // Keep adding water until we reach at least 10% coverage
-        while calculateWaterPercentage() < 0.10 && attempts < 30 {
-            // Alternate between different water patterns for variety
-            if attempts % 3 == 0 {
-                generateWaterPool()
-            } else if attempts % 3 == 1 {
-                generateWaterLake()
-            } else {
-                generateWaterPond()
-            }
-            attempts += 1
-        }
-        if attempts > 0 {
-            clearSpawnAreas() // Make sure spawn areas stay clear
-        }
-    }
-
-    private func generateWaterPond() {
-        let pondRow = 6 + randomInt(in: 0...(mapHeight - 15))
-        let pondCol = 4 + randomInt(in: 0...(mapWidth - 11))
-        let pondWidth = 3 + randomInt(in: 0...2)
-        let pondHeight = 3 + randomInt(in: 0...2)
-
-        for r in 0..<pondHeight {
-            for c in 0..<pondWidth {
-                placeTile(row: pondRow + r, col: pondCol + c, type: .water)
-            }
-        }
-    }
-
-    private func ensureMinimumIceCoverage() {
-        var attempts = 0
-        // Keep adding ice until we reach at least 10% coverage
-        while calculateIcePercentage() < 0.10 && attempts < 30 {
-            // Alternate between different ice patterns for variety
-            if attempts % 3 == 0 {
-                generateIceRink()
-            } else if attempts % 3 == 1 {
-                generateIcePath()
-            } else {
-                // Generate a larger ice lake
-                generateIceLake()
-            }
-            attempts += 1
-        }
-        if attempts > 0 {
-            clearSpawnAreas() // Make sure spawn areas stay clear
-        }
-    }
-
-    private func generateIceLake() {
-        let lakeRow = 8 + randomInt(in: 0...(mapHeight - 19))
-        let lakeCol = 5 + randomInt(in: 0...(mapWidth - 13))
-        let lakeWidth = 3 + randomInt(in: 0...2)
-        let lakeHeight = 3 + randomInt(in: 0...2)
-
-        for r in 0..<lakeHeight {
-            for c in 0..<lakeWidth {
-                placeTile(row: lakeRow + r, col: lakeCol + c, type: .ice)
-            }
-        }
-    }
-
     private func clearSpawnAreas() {
         // Enemy spawn 1 (left)
-        for row in 1...2 {
+        for row in 1...3 {
             for col in 1...4 {
                 tiles[row][col] = .empty
             }
         }
-        // Enemy spawn 2 (center) - wider and taller for BOSS
-        // Boss spawns at row ~4-5, needs clearance for 112x112 size (covers ~4 tiles)
-        for row in 1...8 {
-            for col in 9...17 {
+        // Enemy spawn 2 (center): the boss is tank-sized, so a small apron is enough
+        for row in 1...3 {
+            for col in 10...15 {
                 tiles[row][col] = .empty
             }
         }
         // Enemy spawn 3 (right)
-        for row in 1...2 {
+        for row in 1...3 {
             for col in (mapWidth - 5)...(mapWidth - 2) {
                 tiles[row][col] = .empty
             }
         }
         // Player spawn (bottom)
-        for row in 23...(mapHeight - 2) {
+        for row in 22...(mapHeight - 2) {
             for col in 7...9 {
                 tiles[row][col] = .empty
             }
         }
         // Player 2 spawn (bottom, mirrored to the right of the base)
         if clearsPlayer2Spawn {
-            for row in 23...(mapHeight - 2) {
+            for row in 22...(mapHeight - 2) {
                 for col in 17...19 {
                     tiles[row][col] = .empty
                 }
