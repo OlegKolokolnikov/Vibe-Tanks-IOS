@@ -101,6 +101,8 @@ struct GameConstants {
     // Easter Egg settings
     static let easterEggLifetime = 600 // 10 seconds
     static let easterEggLivesBonus = 3 // extra lives when player collects
+    static let lightningScore = 10000  // A player's score that brings the red lightning (once per player per game)
+    static let lightningRainbowFrames = 180  // 3 seconds of rainbow before the level ends
     static let cheeseLivesBonus = 11   // extra lives from the cheese on the boss bonus stage
 
     // Colors

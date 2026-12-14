@@ -250,6 +250,12 @@ class EnemySpawner {
         return spawnedCount >= totalEnemies && currentEnemies.isEmpty && extraEnemiesToSpawn == 0
     }
 
+    /// Red lightning: nobody else comes this level
+    func cancelRemaining() {
+        spawnedCount = max(spawnedCount, totalEnemies)
+        extraEnemiesToSpawn = 0
+    }
+
     var remainingEnemies: Int {
         return totalEnemies - spawnedCount + extraEnemiesToSpawn
     }

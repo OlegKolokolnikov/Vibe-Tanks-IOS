@@ -46,6 +46,7 @@
 		A10000010000000000000036 /* base_destroyed.wav in Resources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000036 /* base_destroyed.wav */; };
 		A10000010000000000000037 /* tree_burn.wav in Resources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000037 /* tree_burn.wav */; };
 		A10000010000000000000038 /* laser.wav in Resources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000038 /* laser.wav */; };
+		A1000001000000000000005A /* celebration.wav in Resources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000005A /* celebration.wav */; };
 		A10000010000000000000039 /* powerup_spawn.wav in Resources */ = {isa = PBXBuildFile; fileRef = A10000020000000000000039 /* powerup_spawn.wav */; };
 		A1000001000000000000003A /* explanation_music.wav in Resources */ = {isa = PBXBuildFile; fileRef = A1000002000000000000003A /* explanation_music.wav */; };
 /* End PBXBuildFile section */
@@ -91,6 +92,7 @@
 		A10000020000000000000036 /* base_destroyed.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = base_destroyed.wav; sourceTree = "<group>"; };
 		A10000020000000000000037 /* tree_burn.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = tree_burn.wav; sourceTree = "<group>"; };
 		A10000020000000000000038 /* laser.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = laser.wav; sourceTree = "<group>"; };
+		A1000002000000000000005A /* celebration.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = celebration.wav; sourceTree = "<group>"; };
 		A10000020000000000000039 /* powerup_spawn.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = powerup_spawn.wav; sourceTree = "<group>"; };
 		A1000002000000000000003A /* explanation_music.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = explanation_music.wav; sourceTree = "<group>"; };
 		A10000030000000000000001 /* VibeTanks.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VibeTanks.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -192,6 +194,7 @@
 				A10000020000000000000036 /* base_destroyed.wav */,
 				A10000020000000000000037 /* tree_burn.wav */,
 				A10000020000000000000038 /* laser.wav */,
+				A1000002000000000000005A /* celebration.wav */,
 				A10000020000000000000039 /* powerup_spawn.wav */,
 				A1000002000000000000003A /* explanation_music.wav */,
 			);
@@ -270,6 +273,7 @@
 				A10000010000000000000036 /* base_destroyed.wav in Resources */,
 				A10000010000000000000037 /* tree_burn.wav in Resources */,
 				A10000010000000000000038 /* laser.wav in Resources */,
+				A1000001000000000000005A /* celebration.wav in Resources */,
 				A10000010000000000000039 /* powerup_spawn.wav in Resources */,
 				A1000001000000000000003A /* explanation_music.wav in Resources */,
 			);

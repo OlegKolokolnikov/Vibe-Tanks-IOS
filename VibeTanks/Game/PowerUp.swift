@@ -19,6 +19,7 @@ class PowerUp: SKSpriteNode {
         case laser      // Only dropped by the alien: shots of light pass through walls
         case magic      // Very rare: protects from the enemies' bomb and freeze until death or the end of the round
         case cheese     // Once on the boss bonus stage (the rat's): 11 extra lives and an invincible base until the level ends
+        case lightning  // Red lightning for reaching 10000 points: kills every enemy and ends the round with a rainbow
         // Level-clear bonuses (appear when the last enemy dies)
         case strawberry // Player crossed 250 points this level: +50 points
         case banana     // Player crossed 500 points this level: +75 points
@@ -40,13 +41,13 @@ class PowerUp: SKSpriteNode {
 
     /// Only players can take it (level-clear bonuses and the boss's question mark),
     /// and the level waits for it
-    var isPlayersOnly: Bool { type.isLevelBonus || isMystery || type == .magic || type == .cheese }
+    var isPlayersOnly: Bool { type.isLevelBonus || isMystery || type == .magic || type == .cheese || type == .lightning }
 
     init(position: CGPoint, type: PowerUpType? = nil, mystery: Bool = false) {
         self.type = type ?? PowerUp.randomType()
         self.isMystery = mystery
         // Level-clear bonuses, the question mark and the cheese stay until the level ends
-        self.lifetime = (self.type.isLevelBonus || mystery || self.type == .cheese) ? Int.max : GameConstants.powerUpLifetime
+        self.lifetime = (self.type.isLevelBonus || mystery || self.type == .cheese || self.type == .lightning) ? Int.max : GameConstants.powerUpLifetime
 
         let size = CGSize(width: 28, height: 28)
         super.init(texture: nil, color: .clear, size: size)
@@ -73,6 +74,8 @@ class PowerUp: SKSpriteNode {
             drawLevelBonus()
         } else if type == .cheese {
             drawCheese()
+        } else if type == .lightning {
+            drawLightning()
         } else {
             let background = SKShapeNode(rectOf: size, cornerRadius: 4)
             background.fillColor = colorForType
@@ -177,6 +180,43 @@ class PowerUp: SKSpriteNode {
         ])))
     }
 
+    /// Red lightning bolt with a pulsing red glow and white sparks
+    private func drawLightning() {
+        let glow = SKShapeNode(circleOfRadius: 16)
+        glow.fillColor = SKColor(red: 1.0, green: 0.1, blue: 0.1, alpha: 0.3)
+        glow.strokeColor = SKColor(red: 1.0, green: 0.3, blue: 0.3, alpha: 0.8)
+        glow.lineWidth = 1.5
+        glow.zPosition = -1
+        addChild(glow)
+        glow.run(SKAction.repeatForever(SKAction.sequence([
+            SKAction.group([SKAction.scale(to: 1.25, duration: 0.3), SKAction.fadeAlpha(to: 1.0, duration: 0.3)]),
+            SKAction.group([SKAction.scale(to: 0.9, duration: 0.3), SKAction.fadeAlpha(to: 0.5, duration: 0.3)])
+        ])))
+
+        let bolt = SKShapeNode(path: PowerUp.boltPath(scale: 1))
+        bolt.fillColor = SKColor(red: 0.95, green: 0.05, blue: 0.05, alpha: 1)
+        bolt.strokeColor = SKColor(red: 1.0, green: 0.85, blue: 0.3, alpha: 1)
+        bolt.lineWidth = 1.5
+        addChild(bolt)
+        // Flickers white now and then, like a real flash
+        bolt.run(SKAction.repeatForever(SKAction.sequence([
+            SKAction.wait(forDuration: 0.7),
+            SKAction.run { bolt.fillColor = .white },
+            SKAction.wait(forDuration: 0.06),
+            SKAction.run { bolt.fillColor = SKColor(red: 0.95, green: 0.05, blue: 0.05, alpha: 1) }
+        ])))
+    }
+
+    /// Zigzag lightning bolt shape, about 24 points tall at scale 1
+    static func boltPath(scale k: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        let raw: [(CGFloat, CGFloat)] = [(3, 13), (-7, -1), (-1, -1), (-4, -13), (7, 3), (1, 3), (5, 13)]
+        let points = raw.map { CGPoint(x: $0.0 * k, y: $0.1 * k) }
+        path.addLines(between: points)
+        path.closeSubpath()
+        return path
+    }
+
     /// Boss drop: purple box with a big pulsing question mark
     private func drawMystery() {
         let background = SKShapeNode(rectOf: size, cornerRadius: 4)
@@ -276,6 +316,7 @@ class PowerUp: SKSpriteNode {
         case .laser: return SKColor(red: 0.0, green: 0.85, blue: 0.85, alpha: 1.0) // Cyan
         case .magic: return SKColor(red: 0.55, green: 0.2, blue: 0.85, alpha: 1.0) // Violet
         case .cheese: return SKColor(red: 1.0, green: 0.82, blue: 0.2, alpha: 1.0) // Cheese yellow
+        case .lightning: return .red
         case .strawberry: return .red
         case .banana: return .yellow
         case .ball: return .white
@@ -301,6 +342,7 @@ class PowerUp: SKSpriteNode {
         case .laser: return "🔦"
         case .magic: return "🔮"
         case .cheese: return "🧀"
+        case .lightning: return "⚡"
         case .strawberry: return "🍓"
         case .banana: return "🍌"
         case .ball: return "⚽"
@@ -357,6 +399,8 @@ class PowerUp: SKSpriteNode {
             tank.hasMagic = true
         case .cheese:
             tank.addLives(GameConstants.cheeseLivesBonus)  // The invincible base is handled by the game scene
+        case .lightning:
+            break  // Handled by game scene (kills every enemy, ends the round)
         case .strawberry, .banana:
             // Handled by game scene (points only)
             break

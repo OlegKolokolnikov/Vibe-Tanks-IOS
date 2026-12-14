@@ -19,6 +19,7 @@ class SoundManager {
     private var treeBurnPlayer: AVAudioPlayer?
     private var laserPlayer: AVAudioPlayer?
     private var powerUpSpawnPlayer: AVAudioPlayer?
+    private var celebrationPlayer: AVAudioPlayer?  // Fanfare when a player reaches 10000 points
 
     // Pool settings
     private let shootPoolSize = 3
@@ -137,6 +138,7 @@ class SoundManager {
         treeBurnPlayer = loadPlayer("tree_burn", volume: 0.5)
         laserPlayer = loadPlayer("laser", volume: 0.4)
         powerUpSpawnPlayer = loadPlayer("powerup_spawn", volume: 0.5)
+        celebrationPlayer = loadPlayer("celebration", volume: 0.7)
 
     }
 
@@ -237,6 +239,13 @@ class SoundManager {
         guard !isSilent else { return }
         powerUpSpawnPlayer?.currentTime = 0
         powerUpSpawnPlayer?.play()
+    }
+
+    /// A player reached 10000 points
+    func playCelebration() {
+        guard !isSilent else { return }
+        celebrationPlayer?.currentTime = 0
+        celebrationPlayer?.play()
     }
 
     func playPowerUp() {

@@ -22,6 +22,9 @@ class GameScene: SKScene {
 
     // Easy mode: activates after 3 consecutive losses
     private static var consecutiveLosses: Int = 0
+    /// Red lightnings earned by reaching 10000 points and not picked up yet (one waits on the field at a time,
+    /// an unused one comes back on the next level)
+    private static var lightningsOwed = 0
     static var isEasyMode: Bool {
         CheatSettings.Force.apply(CheatSettings.shared.active.easyLevel, to: consecutiveLosses >= 3,
                                   firstLevel: isCheatFirstLevel)
@@ -1246,6 +1249,7 @@ class GameScene: SKScene {
     /// Start a new game from the menu or NEW GAME: cheats set the level, lives and power-ups
     static func newGame(size: CGSize, playerCount: Int) -> GameScene {
         let cheats = CheatSettings.shared.active
+        lightningsOwed = 0
         return GameScene(size: size, level: cheats.startLevel, score: 0,
                          lives: startLives(), sessionSeed: UInt64.random(in: 1..<UInt64.max),
                          powerUps: startPowerUps(), playerCount: playerCount,
@@ -1513,6 +1517,7 @@ class GameScene: SKScene {
         updateEasterEgg()
         updateGoldSpawn()
         updateCheeseSpawn()
+        updateLightningSpawn()
         alienEyes?.update(map: gameMap, tanks: allTanks,
                           playerBullets: bullets.filter { !$0.isFromEnemy && !$0.isFromGzhel && !isBulletRemoved($0) })
         checkCollisions()
@@ -2384,6 +2389,105 @@ class GameScene: SKScene {
         SoundManager.shared.playPowerUpSpawn()
     }
 
+    /// A player reached 10000 points: the red lightning waits on the field until a player takes it
+    private func updateLightningSpawn() {
+        guard GameScene.lightningsOwed > 0, victoryDelayTimer == 0,
+              !powerUps.contains(where: { $0.type == .lightning }) else { return }
+        let lightning = PowerUp(position: findRandomEmptyPosition(), type: .lightning)
+        lightning.zPosition = 16  // Above the forest: never hidden under the trees
+        powerUps.append(lightning)
+        gameLayer.addChild(lightning)
+        SoundManager.shared.playPowerUpSpawn()
+    }
+
+    /// Red lightning taken: bolts strike every enemy, nobody else comes, a rainbow shows and the round ends
+    private func strikeLightning() {
+        for enemy in enemyTanks where enemy.isAlive {
+            showLightningBolt(to: enemy.position)
+            // No score or kill credit, like the bomb
+            while enemy.isAlive {
+                enemy.damage(bypassShip: true, bypassShield: true)
+            }
+            enemy.removeFromParent()
+        }
+        enemyTanks.removeAll()
+        invalidateAllTanksCache()
+        enemySpawner.cancelRemaining()
+        pendingFriends.removeAll()
+        bossHealthBar?.removeFromParent()
+        bossHealthBar = nil
+
+        // Red flash over the battlefield
+        let cs = gameCamera.xScale
+        let flash = SKSpriteNode(color: .red, size: CGSize(width: size.width * cs * 2, height: size.height * cs * 2))
+        flash.zPosition = 140
+        flash.alpha = 0.6
+        gameCamera.addChild(flash)
+        flash.run(SKAction.sequence([SKAction.fadeOut(withDuration: 0.5), SKAction.removeFromParent()]))
+
+        showRainbow()
+        showEffect(text: "⚡ LIGHTNING! ROUND OVER! ⚡", color: .red)
+        // Short wait to enjoy the rainbow, then the level is won (no fruit bonuses this time)
+        victoryDelayTimer = max(victoryDelayTimer, GameConstants.lightningRainbowFrames)
+    }
+
+    /// A jagged red bolt from the top of the field down to the target
+    private func showLightningBolt(to target: CGPoint) {
+        let path = CGMutablePath()
+        var point = CGPoint(x: target.x + CGFloat.random(in: -40...40), y: GameConstants.gameHeight)
+        path.move(to: point)
+        let steps = 8
+        for i in 1...steps {
+            let t = CGFloat(i) / CGFloat(steps)
+            let jitter: CGFloat = i == steps ? 0 : CGFloat.random(in: -14...14)
+            point = CGPoint(x: point.x + (target.x - point.x) / CGFloat(steps - i + 1) + jitter,
+                            y: GameConstants.gameHeight + (target.y - GameConstants.gameHeight) * t)
+            path.addLine(to: point)
+        }
+        for (width, color) in [(7.0, SKColor(red: 1, green: 0.1, blue: 0.1, alpha: 0.6)), (2.5, SKColor.white)] as [(CGFloat, SKColor)] {
+            let bolt = SKShapeNode(path: path)
+            bolt.strokeColor = color
+            bolt.lineWidth = width
+            bolt.lineCap = .round
+            bolt.lineJoin = .round
+            bolt.zPosition = 120
+            gameLayer.addChild(bolt)
+            bolt.run(SKAction.sequence([
+                SKAction.wait(forDuration: 0.15),
+                SKAction.fadeOut(withDuration: 0.35),
+                SKAction.removeFromParent()
+            ]))
+        }
+    }
+
+    /// Rainbow arching over the battlefield until the level ends
+    private func showRainbow() {
+        let colors: [SKColor] = [
+            SKColor(red: 0.95, green: 0.1, blue: 0.1, alpha: 1), SKColor(red: 1.0, green: 0.55, blue: 0.0, alpha: 1),
+            SKColor(red: 1.0, green: 0.9, blue: 0.1, alpha: 1), SKColor(red: 0.15, green: 0.8, blue: 0.2, alpha: 1),
+            SKColor(red: 0.1, green: 0.6, blue: 1.0, alpha: 1), SKColor(red: 0.25, green: 0.2, blue: 0.85, alpha: 1),
+            SKColor(red: 0.6, green: 0.2, blue: 0.85, alpha: 1)
+        ]
+        let rainbow = SKNode()
+        rainbow.zPosition = 110
+        rainbow.alpha = 0
+        let center = CGPoint(x: GameConstants.gameWidth / 2, y: GameConstants.gameHeight * 0.3)
+        let band = GameConstants.tileSize * 0.55
+        let outer = GameConstants.gameWidth * 0.44
+        for (i, color) in colors.enumerated() {
+            let path = CGMutablePath()
+            path.addArc(center: .zero, radius: outer - CGFloat(i) * band, startAngle: 0, endAngle: .pi, clockwise: false)
+            let arc = SKShapeNode(path: path)
+            arc.position = center
+            arc.strokeColor = color.withAlphaComponent(0.85)
+            arc.lineWidth = band + 1
+            arc.lineCap = .butt
+            rainbow.addChild(arc)
+        }
+        gameLayer.addChild(rainbow)
+        rainbow.run(SKAction.fadeIn(withDuration: 0.6))
+    }
+
     /// Spawn gold power-up at random empty position
     private func spawnGold() {
         goldSpawnedThisLevel = true
@@ -2566,7 +2670,7 @@ class GameScene: SKScene {
         case .gold:
             // Major upgrade based on current type
             handleEnemyGoldCollection(enemy)
-        case .laser, .strawberry, .banana, .ball, .magic, .cheese, .watermelon, .icecream:
+        case .laser, .strawberry, .banana, .ball, .magic, .cheese, .lightning, .watermelon, .icecream:
             break  // Never collected by enemies
         }
     }
@@ -2712,6 +2816,10 @@ class GameScene: SKScene {
             baseInvincible = true
             base.makeInvincible()
             showEffect(text: "🧀 +\(GameConstants.cheeseLivesBonus) LIVES! BASE INVINCIBLE!", color: .yellow)
+            return
+        case .lightning:
+            GameScene.lightningsOwed = max(GameScene.lightningsOwed - 1, 0)
+            strikeLightning()
             return
         default:
             break
@@ -3934,6 +4042,14 @@ class GameScene: SKScene {
         let oldMilestone = GameScene.lifeMilestones(for: scores[index])
         scores[index] += points
         let newMilestone = GameScene.lifeMilestones(for: scores[index])
+
+        // 10000 points: a celebration fanfare and the red lightning appears on the field
+        let lightningScore = GameConstants.lightningScore
+        if scores[index] - points < lightningScore && scores[index] >= lightningScore {
+            GameScene.lightningsOwed += 1
+            SoundManager.shared.playCelebration()
+            showEffect(text: "🎉 \(lightningScore) POINTS! ⚡", color: .red)
+        }
 
         // Award a bonus life for each milestone of this player's own score
         // (also brings back a player who ran out of lives)
