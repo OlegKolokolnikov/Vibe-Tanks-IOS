@@ -10,6 +10,8 @@ class Tank: SKSpriteNode {
 
     /// Secret Gorodets bonus stage: enemy tanks are drawn as painted birds
     static var isBirdStage = false
+    /// Rat's stage reached by 5 Gzhel levels in a row: the players are birds too (in their own colors)
+    static var arePlayersBirds = false
 
     // Static explosion texture cache - pre-rendered circles for explosion effects
     private static var explosionTextureCache: [String: SKTexture] = [:]
@@ -407,7 +409,7 @@ class Tank: SKSpriteNode {
 
     /// Render tank to texture for better performance (no SKShapeNodes at runtime)
     private static func renderTankTexture(size: CGFloat, mainColor: SKColor, darkColor: SKColor, isPlayer: Bool, enemyType: EnemyType, trackOffset: CGFloat = 0) -> SKTexture {
-        if !isPlayer && isBirdStage && enemyType != .gzhel && enemyType != .alien {
+        if (isPlayer && arePlayersBirds) || (!isPlayer && isBirdStage && enemyType != .gzhel && enemyType != .alien) {
             return renderBirdTexture(size: size, mainColor: mainColor, darkColor: darkColor,
                                      enemyType: enemyType, wingsUp: trackOffset > 0)
         }
