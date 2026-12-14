@@ -35,7 +35,11 @@ class GameMap: SKNode {
     /// Two-player game: also keep player 2's spawn area (right of the base) clear
     private var clearsPlayer2Spawn = false
 
-    init(level: Int = 1, seed: UInt64 = 0, twoPlayers: Bool = false) {
+    /// Seed of the whole game: shuffles the theme order from level 8 on
+    private let sessionSeed: UInt64
+
+    init(level: Int = 1, seed: UInt64 = 0, sessionSeed: UInt64 = 0, twoPlayers: Bool = false) {
+        self.sessionSeed = sessionSeed
         self.clearsPlayer2Spawn = twoPlayers
         self.mapWidth = GameConstants.mapWidth
         self.mapHeight = GameConstants.mapHeight
@@ -94,6 +98,27 @@ class GameMap: SKNode {
         case city, river, forest, fortress, winter, maze, islands
     }
 
+    /// Levels 1-7 show the themes in their fixed order, easiest first. From level 8 on,
+    /// every round of 7 levels uses each theme once in an order shuffled per game, and a
+    /// round never starts with the theme the previous round ended on.
+    private func theme(forLevel level: Int) -> Theme {
+        let themes = Theme.allCases
+        let count = themes.count
+        guard level > count else { return themes[level - 1] }
+        var order = themes
+        var previousLast = themes[count - 1]
+        for round in 1...((level - 1) / count) {
+            let shuffler = GKMersenneTwisterRandomSource(seed: sessionSeed &+ UInt64(round) &* 7919)
+            order = themes
+            for i in stride(from: count - 1, to: 0, by: -1) {
+                order.swapAt(i, Int(shuffler.nextInt(upperBound: .init(i + 1))))
+            }
+            if order[0] == previousLast { order.swapAt(0, count - 1) }
+            previousLast = order[count - 1]
+        }
+        return order[(level - 1) % count]
+    }
+
     /// 0 on level 1, rising to 1 by level 13: more walls, and more of them steel
     private var toughness: Double = 0
 
@@ -108,8 +133,7 @@ class GameMap: SKNode {
 
         let level = max(1, levelNumber)
         toughness = min(1, Double(level - 1) / 12)
-        let themes = Theme.allCases
-        switch themes[(level - 1) % themes.count] {
+        switch theme(forLevel: level) {
         case .city: generateCity()
         case .river: generateRiver()
         case .forest: generateForest()

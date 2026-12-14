@@ -1143,7 +1143,7 @@ class GameScene: SKScene {
 
         // Create map with session seed + level for deterministic but session-unique generation
         let mapSeed = sessionSeed + UInt64(level * 12345)
-        gameMap = GameMap(level: level, seed: mapSeed, twoPlayers: isTwoPlayer)
+        gameMap = GameMap(level: level, seed: mapSeed, sessionSeed: sessionSeed, twoPlayers: isTwoPlayer)
         gameLayer.addChild(gameMap)
 
         // Create sidebar (on right side of game area)
