@@ -2177,6 +2177,7 @@ class GameScene: SKScene {
     /// Add bullets to the scene, checking if they spawn inside walls
     /// If a bullet spawns inside a wall, it immediately triggers the wall collision
     private func addBulletsWithSpawnCheck(_ newBullets: [Bullet]) {
+        keepBurstBeforeObstacles(newBullets)
         for bullet in newBullets {
             // Laser light is never blocked by walls
             if bullet.isLaser {
@@ -2200,6 +2201,47 @@ class GameScene: SKScene {
                 gameLayer.addChild(bullet)
             }
         }
+    }
+
+    /// A machinegun burst is placed in a line ahead of the muzzle. Up close, the far bullets would
+    /// land past a wall or the tank being shot at: they'd skip the wall, miss the target and keep the
+    /// burst (one shot) in the air, so the tank couldn't fire again. A bullet whose spot lies past an
+    /// obstacle starts at the bullet before it instead, so the whole burst hits what is in front.
+    private func keepBurstBeforeObstacles(_ burst: [Bullet]) {
+        guard burst.count > 1, !burst[0].isLaser else { return }
+        let owner = burst[0].owner
+        // Enemy bullets fly through other enemies; everyone else's are stopped by any tank
+        let targets = allTanks.filter { $0 !== owner && $0.isAlive && !(burst[0].isFromEnemy && enemyTanks.contains($0)) }
+        let step: CGFloat = 4
+        for i in 1..<burst.count {
+            let from = burst[i - 1].position
+            let to = burst[i].position
+            let length = max(abs(to.x - from.x), abs(to.y - from.y))
+            var blocked = false
+            var d: CGFloat = step
+            while d <= length && !blocked {
+                let t = d / length
+                let p = CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t)
+                switch gameMap.getTile(at: p) {
+                case .brick, .steel: blocked = true
+                default: break
+                }
+                if !blocked {
+                    blocked = base.checkCollision(bulletPosition: p) ||
+                        targets.contains { Self.pointHits(p, $0) }
+                }
+                d += step
+            }
+            if blocked {
+                for bullet in burst[i...] { bullet.position = from }
+                return
+            }
+        }
+    }
+
+    private static func pointHits(_ p: CGPoint, _ tank: Tank) -> Bool {
+        let reach = tank.size.width / 2 + GameConstants.bulletSize / 2
+        return abs(p.x - tank.position.x) < reach && abs(p.y - tank.position.y) < reach
     }
 
     private func updatePowerUps() {

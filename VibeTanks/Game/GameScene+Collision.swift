@@ -171,7 +171,9 @@ extension GameScene {
                     }
                     continue
                 }
-                if a.collidesWith(b) {
+                // Shots of the same side fly through each other (a fast machinegun's
+                // next burst used to catch up with the last one and wipe both out)
+                if a.isFromEnemy != b.isFromEnemy && a.collidesWith(b) {
                     bulletsToRemove.insert(a)
                     bulletsToRemove.insert(b)
                     break
