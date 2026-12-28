@@ -7,7 +7,7 @@ class Base: SKSpriteNode {
     private let baseSize: CGFloat = GameConstants.tileSize // Match tile size so it fits in protection
     private var catNode: SKNode?
     private var isAlien: Bool = false
-    /// Red alien instead of the green one (alien mode on a boss level)
+    /// Red alien instead of the green one (alien mode on a boss level); on the rat's stage, a red rat
     private let isRedAlien: Bool
 
     /// Who sits at the base
@@ -743,13 +743,17 @@ extension Base {
         ])))
     }
 
-    /// Grey rat sitting up on the rug (boss bonus stage), twitching its whiskers
+    /// Grey rat sitting up on the rug (boss bonus stage), twitching its whiskers.
+    /// Red when the UFO escaped the level before (alien mode on the rat's stage)
     fileprivate func drawRat() {
         addRug()
 
-        let fur = SKColor(red: 0.58, green: 0.58, blue: 0.62, alpha: 1)
-        let darkFur = SKColor(red: 0.35, green: 0.35, blue: 0.4, alpha: 1)
-        let lightFur = SKColor(red: 0.82, green: 0.82, blue: 0.85, alpha: 1)
+        let fur = isRedAlien ? SKColor(red: 0.9, green: 0.25, blue: 0.25, alpha: 1)
+                             : SKColor(red: 0.58, green: 0.58, blue: 0.62, alpha: 1)
+        let darkFur = isRedAlien ? SKColor(red: 0.6, green: 0.1, blue: 0.1, alpha: 1)
+                                 : SKColor(red: 0.35, green: 0.35, blue: 0.4, alpha: 1)
+        let lightFur = isRedAlien ? SKColor(red: 1.0, green: 0.6, blue: 0.55, alpha: 1)
+                                  : SKColor(red: 0.82, green: 0.82, blue: 0.85, alpha: 1)
         let pink = SKColor(red: 1.0, green: 0.62, blue: 0.7, alpha: 1)
         let rat = SKNode()
         rat.name = "resident"

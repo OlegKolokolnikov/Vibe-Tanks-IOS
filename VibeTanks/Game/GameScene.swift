@@ -1189,7 +1189,8 @@ class GameScene: SKScene {
         baseResident = resident
         base = Base(position: basePosition, resident: resident, redAlien: alienMode && isBossLevel)
         gameLayer.addChild(base)
-        if alienMode && !bonusStage {
+        // (on the rat's stage after an escaped UFO: a red rat and the red alien's eyes)
+        if alienMode {
             let eyes = AlienEyes(stars: !isBossLevel)
             gameMap.addChild(eyes)
             alienEyes = eyes
