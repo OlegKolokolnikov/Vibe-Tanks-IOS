@@ -79,6 +79,7 @@ struct GameConstants {
     static let ballPoints = 90
     static let watermelonPoints = 55
     static let icecreamPoints = 33
+    static let mapClearedPoints = 100           // Player destroyed the last block of the level
     static let watermelonTimeLimit = 3600       // Level won within 1 minute (frames)
     static let ballSpeedBoost: CGFloat = 0.15   // Start speed per ball
     static let ballMaxBaseSpeed: CGFloat = 1.6  // Start speed cap

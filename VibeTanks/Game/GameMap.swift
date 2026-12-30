@@ -1207,6 +1207,14 @@ class GameMap: SKNode {
         }
     }
 
+    /// True while any destructible block (brick, steel incl. the border, forest) is left.
+    /// Water and ice can't be destroyed, so they don't count.
+    var hasBlocksLeft: Bool {
+        tiles.contains { row in
+            row.contains { $0 == .brick || $0 == .steel || $0 == .forest }
+        }
+    }
+
     // MARK: - Forest Destruction
 
     /// Destroy forest tile at position (for SAW power-up)

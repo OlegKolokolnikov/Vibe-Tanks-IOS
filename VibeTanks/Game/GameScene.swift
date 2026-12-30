@@ -242,6 +242,8 @@ class GameScene: SKScene {
     private var bombUsedThisLevel = false
     /// Frames played this level until the last enemy died (paused time doesn't count)
     private var levelFrames = 0
+    /// The bonus for destroying the level's last block is given once per level
+    private var mapClearedAwarded = false
     /// How long the previous level took to win (nil on the first level or after a continue)
     private var previousLevelFrames: Int?
     /// Level-clear bonuses were put on the field (the level ends early once they are all taken)
@@ -2133,8 +2135,18 @@ class GameScene: SKScene {
         ]
 
         for pos in positions {
-            _ = gameMap.destroyForest(at: pos)
+            if gameMap.destroyForest(at: pos) && tank.isPlayer {
+                awardIfMapCleared(by: tank)
+            }
         }
+    }
+
+    /// A player just destroyed a block: if it was the last one on the level, they get the bonus
+    private func awardIfMapCleared(by player: Tank?) {
+        guard !mapClearedAwarded, !gameMap.hasBlocksLeft else { return }
+        mapClearedAwarded = true
+        showEffect(text: "+\(GameConstants.mapClearedPoints) ALL BLOCKS DESTROYED!", color: .yellow)
+        addScore(GameConstants.mapClearedPoints, for: player)
     }
 
     private func updateBullets() {
@@ -2154,10 +2166,13 @@ class GameScene: SKScene {
             if bullet.isLaser { continue }
 
             // Check map collision (walls - this IS an obstacle)
-            let (hit, _) = gameMap.checkBulletCollision(
+            let (hit, tileDestroyed) = gameMap.checkBulletCollision(
                 position: bullet.position,
                 power: bullet.power
             )
+            if tileDestroyed && !bullet.isFromEnemy && !bullet.isFromGzhel {
+                awardIfMapCleared(by: bullet.owner)
+            }
             if hit {
                 bulletsHitObstacle.append(bullet)
             }
@@ -2187,10 +2202,13 @@ class GameScene: SKScene {
             }
 
             // Check if bullet spawns inside a wall
-            let (hit, _) = gameMap.checkBulletCollision(
+            let (hit, tileDestroyed) = gameMap.checkBulletCollision(
                 position: bullet.position,
                 power: bullet.power
             )
+            if tileDestroyed && !bullet.isFromEnemy && !bullet.isFromGzhel {
+                awardIfMapCleared(by: bullet.owner)
+            }
             if hit {
                 // Bullet spawned inside wall - immediately destroy it
                 // This triggers wall destruction if applicable
