@@ -181,7 +181,16 @@ class Tank: SKSpriteNode {
     var moveSpeed: CGFloat
 
     // Combat
-    var bulletPower: Int = 1
+    var bulletPower: Int = 1 {
+        didSet {
+            // The player's GUN makes the tank fat: redraw when it is gained or lost
+            if isPlayer && (oldValue >= 2) != (bulletPower >= 2) { drawTank() }
+        }
+    }
+    /// Player with the GUN power-up: drawn fat, and the gun works as an extra life
+    var isFat: Bool { isPlayer && bulletPower >= 2 }
+    /// How much wider a fat (GUN) player tank is drawn
+    private static let fatWidthScale: CGFloat = 1.2
     /// Shots still on the field. A machinegun burst (several bullets fired together)
     /// counts as one shot, so it doesn't use up the bullet limit by itself.
     var activeBullets: Int = 0
@@ -375,14 +384,16 @@ class Tank: SKSpriteNode {
                 darkColor: darkColor,
                 isPlayer: isPlayer,
                 enemyType: enemyType,
-                trackOffset: offset
+                trackOffset: offset,
+                fat: isFat
             )
             cachedTextures.append(texture)
         }
 
         // Use single sprite with first frame
         let tankSprite = SKSpriteNode(texture: cachedTextures[0])
-        tankSprite.size = CGSize(width: tankSize, height: tankSize)
+        // Fat (GUN) tank: wider across, same length; the hitbox doesn't change
+        tankSprite.size = CGSize(width: tankSize * (isFat ? Tank.fatWidthScale : 1), height: tankSize)
         tankSprite.name = "tankBody"
         addChild(tankSprite)
 
@@ -408,7 +419,7 @@ class Tank: SKSpriteNode {
     }
 
     /// Render tank to texture for better performance (no SKShapeNodes at runtime)
-    private static func renderTankTexture(size: CGFloat, mainColor: SKColor, darkColor: SKColor, isPlayer: Bool, enemyType: EnemyType, trackOffset: CGFloat = 0) -> SKTexture {
+    private static func renderTankTexture(size: CGFloat, mainColor: SKColor, darkColor: SKColor, isPlayer: Bool, enemyType: EnemyType, trackOffset: CGFloat = 0, fat: Bool = false) -> SKTexture {
         if (isPlayer && arePlayersBirds) || (!isPlayer && isBirdStage && enemyType != .gzhel && enemyType != .alien) {
             return renderBirdTexture(size: size, mainColor: mainColor, darkColor: darkColor,
                                      enemyType: enemyType, wingsUp: trackOffset > 0)
@@ -465,7 +476,7 @@ class Tank: SKSpriteNode {
             ctx.stroke(CGRect(x: hullLeft, y: hullBottom, width: hullWidth, height: hullTop - hullBottom))
 
             // === TURRET (simple circle) ===
-            let turretRadius: CGFloat = 6 * scale
+            let turretRadius: CGFloat = (fat ? 7.5 : 6) * scale
             let turretCenterY = center - 1 * scale
 
             ctx.setFillColor(mainColor.cgColor)
@@ -487,7 +498,7 @@ class Tank: SKSpriteNode {
             ))
 
             // === GUN BARREL ===
-            let barrelWidth: CGFloat = 4 * scale
+            let barrelWidth: CGFloat = (fat ? 5 : 4) * scale
             let barrelLength: CGFloat = size / 2 + 2 * scale
             let barrelStartY = turretCenterY + turretRadius - 2 * scale
 
@@ -1209,6 +1220,18 @@ class Tank: SKSpriteNode {
     func damage(bypassShip: Bool = false, bypassShield: Bool = false) {
         guard isAlive else { return }  // Already dead (e.g. player waiting to respawn)
         if hasShield && !bypassShield { return }
+
+        // The player's GUN is an extra life: a hit takes the gun (the tank slims down)
+        // instead of the tank (not against a bomb, which also goes through ship and shield)
+        if isFat && !bypassShip {
+            bulletPower = 1  // Redraws the tank normal size
+            let flash = SKAction.sequence([
+                SKAction.colorize(with: .orange, colorBlendFactor: 1.0, duration: 0.1),
+                SKAction.colorize(withColorBlendFactor: 0, duration: 0.1)
+            ])
+            run(flash)
+            return
+        }
 
         // Ship acts as extra protection - first shot removes ship (unless bypassed by bomb)
         if canSwim && !bypassShip {
