@@ -11,6 +11,20 @@ extension UIImage {
     }
 }
 
+// MARK: - High resolution textures
+extension UIGraphicsImageRenderer {
+    /// Least pixels per point for generated textures: the map is enlarged to fill the window,
+    /// so art drawn at the 1x scale of a non-Retina display would look blurry
+    static let minTextureScale: CGFloat = 3
+
+    /// Renderer that draws at minTextureScale or sharper. The image keeps its size in points.
+    static func highRes(size: CGSize) -> UIGraphicsImageRenderer {
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.scale = max(format.scale, minTextureScale)
+        return UIGraphicsImageRenderer(size: size, format: format)
+    }
+}
+
 /// Main game scene
 class GameScene: SKScene {
 
@@ -57,7 +71,7 @@ class GameScene: SKScene {
 
         // Render lightning bolt to texture
         let size = CGSize(width: 20, height: 35)
-        let renderer = UIGraphicsImageRenderer(size: size)
+        let renderer = UIGraphicsImageRenderer.highRes(size: size)
         let image = renderer.image { context in
             let ctx = context.cgContext
 
@@ -88,7 +102,7 @@ class GameScene: SKScene {
         }
 
         let size: CGFloat = 40
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+        let renderer = UIGraphicsImageRenderer.highRes(size: CGSize(width: size, height: size))
         let image = renderer.image { context in
             let ctx = context.cgContext
             let center = size / 2
@@ -592,7 +606,7 @@ class GameScene: SKScene {
     /// Gorodets "kupavka": round flower with a dark core, white petal strokes and two green leaves
     private func renderGorodetsFlowerTexture(size: CGFloat, petal: UIColor, core: UIColor) -> SKTexture {
         let textureSize = CGSize(width: size * 2, height: size * 2)
-        let image = UIGraphicsImageRenderer(size: textureSize).image { context in
+        let image = UIGraphicsImageRenderer.highRes(size: textureSize).image { context in
             let ctx = context.cgContext
             let c = CGPoint(x: textureSize.width / 2, y: textureSize.height / 2)
             let green = UIColor(red: 0.12, green: 0.5, blue: 0.22, alpha: 1)
@@ -649,7 +663,7 @@ class GameScene: SKScene {
     /// Gorodets bird in profile: black body, red and green tail sweeping up, white strokes
     private func renderGorodetsBirdTexture(size: CGFloat) -> SKTexture {
         let textureSize = CGSize(width: size * 2, height: size * 2)
-        let image = UIGraphicsImageRenderer(size: textureSize).image { context in
+        let image = UIGraphicsImageRenderer.highRes(size: textureSize).image { context in
             let ctx = context.cgContext
             let c = CGPoint(x: textureSize.width / 2, y: textureSize.height / 2)
             let black = UIColor(white: 0.08, alpha: 1)
@@ -792,7 +806,7 @@ class GameScene: SKScene {
     /// Khokhloma rowan branch: curved gold stem, gold leaves, a cluster of red berries with highlights
     private func renderKhokhlomaBranchTexture(size: CGFloat) -> SKTexture {
         let textureSize = CGSize(width: size * 2, height: size * 2)
-        let image = UIGraphicsImageRenderer(size: textureSize).image { context in
+        let image = UIGraphicsImageRenderer.highRes(size: textureSize).image { context in
             let ctx = context.cgContext
             let c = CGPoint(x: textureSize.width / 2, y: textureSize.height / 2)
             let gold = UIColor(red: 0.98, green: 0.76, blue: 0.2, alpha: 1)
@@ -855,7 +869,7 @@ class GameScene: SKScene {
     /// Khokhloma "kudrina" curl: a gold spiral with little grass strokes
     private func renderKhokhlomaCurlTexture(size: CGFloat) -> SKTexture {
         let textureSize = CGSize(width: size * 2, height: size * 2)
-        let image = UIGraphicsImageRenderer(size: textureSize).image { context in
+        let image = UIGraphicsImageRenderer.highRes(size: textureSize).image { context in
             let ctx = context.cgContext
             let c = CGPoint(x: textureSize.width / 2, y: textureSize.height / 2)
             let gold = UIColor(red: 0.98, green: 0.76, blue: 0.2, alpha: 1)
@@ -891,7 +905,7 @@ class GameScene: SKScene {
     /// Render Gzhel chamomile flower to texture - white petals, yellow center, blue accents
     private func renderGzhelFlowerTexture(size: CGFloat, blueColor: SKColor, lightBlue: SKColor) -> SKTexture {
         let textureSize = CGSize(width: size * 2, height: size * 2)
-        let renderer = UIGraphicsImageRenderer(size: textureSize)
+        let renderer = UIGraphicsImageRenderer.highRes(size: textureSize)
 
         // Convert SKColor to UIColor for use in renderer
         let blueUIColor = UIColor(cgColor: blueColor.cgColor)
@@ -1004,7 +1018,7 @@ class GameScene: SKScene {
     /// Render decorative Gzhel vine with curls and leaves
     private func renderGzhelVineTexture(length: CGFloat, color: SKColor) -> SKTexture {
         let textureSize = CGSize(width: 50, height: length + 20)
-        let renderer = UIGraphicsImageRenderer(size: textureSize)
+        let renderer = UIGraphicsImageRenderer.highRes(size: textureSize)
 
         // Convert SKColor to UIColor for use in renderer
         let colorUIColor = UIColor(cgColor: color.cgColor)

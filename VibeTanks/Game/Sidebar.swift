@@ -21,7 +21,7 @@ class Sidebar: SKNode {
             return cached
         }
 
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+        let renderer = UIGraphicsImageRenderer.highRes(size: CGSize(width: size, height: size))
         let image = renderer.image { context in
             let ctx = context.cgContext
             ctx.setFillColor(UIColor.black.cgColor)

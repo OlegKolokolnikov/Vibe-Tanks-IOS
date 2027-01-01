@@ -108,7 +108,7 @@ class Bullet: SKSpriteNode {
         }
         let glow: UIColor = alien ? UIColor(red: 0.3, green: 1.0, blue: 0.3, alpha: 1) : .cyan
         let size = laserSize
-        let renderer = UIGraphicsImageRenderer(size: size)
+        let renderer = UIGraphicsImageRenderer.highRes(size: size)
         let image = renderer.image { context in
             let ctx = context.cgContext
             ctx.setFillColor(glow.withAlphaComponent(0.45).cgColor)
@@ -129,7 +129,7 @@ class Bullet: SKSpriteNode {
     /// Create a simple circular texture for the bullet
     private static func createBulletTexture(color: SKColor) -> SKTexture {
         let size = GameConstants.bulletSize
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+        let renderer = UIGraphicsImageRenderer.highRes(size: CGSize(width: size, height: size))
         let image = renderer.image { context in
             let ctx = context.cgContext
             ctx.setFillColor(color.cgColor)

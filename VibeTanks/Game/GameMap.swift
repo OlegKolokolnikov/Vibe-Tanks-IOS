@@ -670,12 +670,19 @@ class GameMap: SKNode {
     }
 
     private static func renderShapeToTexture(_ node: SKNode, size: CGSize) -> SKTexture {
-        let view = SKView(frame: CGRect(origin: .zero, size: size))
-        let scene = SKScene(size: size)
+        // SKView renders at the display's scale, so on a 1x display draw the tile enlarged
+        let view = SKView()
+        let enlarge = max(1, UIGraphicsImageRenderer.minTextureScale / view.contentScaleFactor)
+        let renderSize = CGSize(width: size.width * enlarge, height: size.height * enlarge)
+        view.frame = CGRect(origin: .zero, size: renderSize)
+        let scene = SKScene(size: renderSize)
         scene.backgroundColor = .clear
-        node.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        node.setScale(enlarge)
+        node.position = CGPoint(x: renderSize.width / 2, y: renderSize.height / 2)
         scene.addChild(node)
-        return view.texture(from: scene)!
+        let image = view.texture(from: scene)!.cgImage()
+        // Back to the tile's size in points, keeping all the pixels
+        return SKTexture(image: UIImage(cgImage: image, scale: CGFloat(image.width) / size.width, orientation: .up))
     }
 
     private static func generateBrickTexture(tileSize: CGFloat) -> SKTexture {

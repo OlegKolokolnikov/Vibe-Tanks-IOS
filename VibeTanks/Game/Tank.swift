@@ -23,7 +23,7 @@ class Tank: SKSpriteNode {
         }
 
         let size = radius * 2
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+        let renderer = UIGraphicsImageRenderer.highRes(size: CGSize(width: size, height: size))
         let image = renderer.image { context in
             let ctx = context.cgContext
             ctx.setFillColor(color.cgColor)
@@ -87,7 +87,7 @@ class Tank: SKSpriteNode {
         var frames: [SKTexture] = []
         for frame in 0..<2 {
             let step: CGFloat = frame == 0 ? 1 : -1  // Legs/arms swing
-            let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+            let renderer = UIGraphicsImageRenderer.highRes(size: CGSize(width: size, height: size))
             let image = renderer.image { context in
                 let ctx = context.cgContext
                 // Flip so y goes up, like SpriteKit
@@ -426,7 +426,7 @@ class Tank: SKSpriteNode {
         }
         let scale = size / GameConstants.tankSize
 
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+        let renderer = UIGraphicsImageRenderer.highRes(size: CGSize(width: size, height: size))
         let image = renderer.image { context in
             let ctx = context.cgContext
             let center = size / 2
@@ -615,7 +615,7 @@ class Tank: SKSpriteNode {
     private static func renderBirdTexture(size: CGFloat, mainColor: SKColor, darkColor: SKColor,
                                           enemyType: EnemyType, wingsUp: Bool) -> SKTexture {
         let k = size / GameConstants.tankSize
-        let image = UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { context in
+        let image = UIGraphicsImageRenderer.highRes(size: CGSize(width: size, height: size)).image { context in
             let ctx = context.cgContext
             ctx.translateBy(x: 0, y: size)
             ctx.scaleBy(x: 1, y: -1)
